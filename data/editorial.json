@@ -1,0 +1,107 @@
+{
+  "overrides": {
+    "haber": {
+      "sources": ["https://www.rae.es/dpd/haber", "https://www.rae.es/dpd/voseo"],
+      "forms": {"presente_indicativo": {"vos": "has"}},
+      "restrictCommands": true
+    },
+    "freír": {
+      "sources": ["https://www.rae.es/dpd/fre%C3%ADr"],
+      "forms": {"participio": {"forma": ["frito", "freído"]}}
+    },
+    "imprimir": {
+      "sources": ["https://www.rae.es/dpd/imprimir"],
+      "forms": {"participio": {"forma": ["impreso", "imprimido"]}}
+    },
+    "proveer": {
+      "sources": ["https://www.rae.es/dpd/proveer"],
+      "forms": {"participio": {"forma": ["provisto", "proveído"]}}
+    },
+    "ir": {
+      "sources": ["https://www.rae.es/dpd/ir"],
+      "forms": {"imperativo_afirmativo": {"nosotros": ["vamos", "vayamos"]}}
+    },
+    "llover": {
+      "sources": ["https://www.rae.es/dpd/llover"],
+      "practicePersons": ["el"],
+      "restrictCommands": true
+    },
+    "nevar": {
+      "sources": ["https://www.rae.es/dpd/nevar"],
+      "practicePersons": ["el"],
+      "restrictCommands": true
+    },
+    "concernir": {
+      "sources": ["https://www.rae.es/dpd/concernir"],
+      "practicePersons": ["el", "ellos"],
+      "restrictCommands": true,
+      "useSourceRestrictions": false
+    },
+    "abolir": {
+      "sources": ["https://dle.rae.es/abolir"],
+      "useSourceRestrictions": false
+    },
+    "balbucir": {
+      "sources": ["https://www.rae.es/dpd/balbucir", "https://dle.rae.es/balbucir"],
+      "forms": {
+        "presente_indicativo": {"yo": null},
+        "presente_subjuntivo": {"yo": null, "tu": null, "vos": null, "el": null, "nosotros": null, "vosotros": null, "ellos": null},
+        "imperativo_afirmativo": {"el": null, "nosotros": null, "ellos": null}
+      }
+    },
+    "erguir": {
+      "sources": ["https://dle.rae.es/erguir"],
+      "forms": {
+        "presente_indicativo": {"yo": ["yergo", "irgo"], "tu": ["yergues", "irgues"], "el": ["yergue", "irgue"], "ellos": ["yerguen", "irguen"]},
+        "presente_subjuntivo": {
+          "yo": ["yerga", "irga"], "tu": ["yergas", "irgas"], "vos": ["yergas", "irgas"], "el": ["yerga", "irga"],
+          "nosotros": ["irgamos", "yergamos"], "vosotros": ["irgáis", "yergáis"], "ellos": ["yergan", "irgan"]
+        },
+        "imperativo_afirmativo": {
+          "tu": ["yergue", "irgue"], "el": ["yerga", "irga"], "nosotros": ["irgamos", "yergamos"], "ellos": ["yergan", "irgan"]
+        }
+      }
+    },
+    "raer": {
+      "sources": ["https://www.rae.es/dpd/raer", "https://dle.rae.es/raer"],
+      "forms": {
+        "presente_indicativo": {"yo": ["raigo", "rayo"]},
+        "presente_subjuntivo": {
+          "yo": ["raiga", "raya"], "tu": ["raigas", "rayas"], "vos": ["raigas", "rayas"], "el": ["raiga", "raya"],
+          "nosotros": ["raigamos", "rayamos"], "vosotros": ["raigáis", "rayáis"], "ellos": ["raigan", "rayan"]
+        },
+        "imperativo_afirmativo": {"el": ["raiga", "raya"], "nosotros": ["raigamos", "rayamos"], "ellos": ["raigan", "rayan"]}
+      }
+    },
+    "roer": {
+      "sources": ["https://www.rae.es/dpd/roer", "https://dle.rae.es/roer"],
+      "forms": {
+        "presente_indicativo": {"yo": ["roo", "roigo", "royo"]},
+        "presente_subjuntivo": {
+          "yo": ["roa", "roiga", "roya"], "tu": ["roas", "roigas", "royas"], "vos": ["roas", "roigas", "royas"], "el": ["roa", "roiga", "roya"],
+          "nosotros": ["roamos", "roigamos", "royamos"], "vosotros": ["roáis", "roigáis", "royáis"], "ellos": ["roan", "roigan", "royan"]
+        },
+        "imperativo_afirmativo": {
+          "el": ["roa", "roiga", "roya"], "nosotros": ["roamos", "roigamos", "royamos"], "ellos": ["roan", "roigan", "royan"]
+        }
+      }
+    },
+    "satisfacer": {
+      "sources": ["https://www.rae.es/dpd/satisfacer"],
+      "forms": {"imperativo_afirmativo": {"tu": ["satisfaz", "satisface"]}}
+    },
+    "yacer": {
+      "sources": ["https://www.rae.es/dpd/yacer", "https://dle.rae.es/yacer"],
+      "forms": {
+        "presente_indicativo": {"yo": ["yazco", "yazgo", "yago"]},
+        "presente_subjuntivo": {
+          "yo": ["yazca", "yazga", "yaga"], "tu": ["yazcas", "yazgas", "yagas"], "vos": ["yazcas", "yazgas", "yagas"], "el": ["yazca", "yazga", "yaga"],
+          "nosotros": ["yazcamos", "yazgamos", "yagamos"], "vosotros": ["yazcáis", "yazgáis", "yagáis"], "ellos": ["yazcan", "yazgan", "yagan"]
+        },
+        "imperativo_afirmativo": {
+          "tu": ["yace", "yaz"], "el": ["yazca", "yazga", "yaga"], "nosotros": ["yazcamos", "yazgamos", "yagamos"], "ellos": ["yazcan", "yazgan", "yagan"]
+        }
+      }
+    }
+  }
+}

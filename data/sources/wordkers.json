@@ -1,0 +1,13 @@
+{
+  "title": "Conjugador del español",
+  "authors": "Karb and Sil (Wordkers)",
+  "originalSource": "Molino de Ideas conjugator database",
+  "date": "2026-11-28",
+  "url": "https://datos.wordkers.com/conjugador/",
+  "license": "CC BY 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+  "files": {
+    "wordkers-conjugaciones.csv.gz": "0f46dcb385ac05b92a238a620babe8c44d7ee81b6e75b0245b6af719808eeb15",
+    "wordkers-verbos.csv.gz": "9b5c71488408916277a18c708da4a1dc0390c59c35e82f55310c6b74089c3ad6"
+  }
+}
