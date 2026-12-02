@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test } from "node:test";
+import { conjugationParts } from "../src/conjugation-highlights.mjs";
 import { etiquetasDeFormas, gradeAnswer, openVerbDatabase } from "../src/verb-database.mjs";
 import { openVerbSearch } from "../src/verb-search.mjs";
 
@@ -223,6 +224,31 @@ test("the browser covers the catalog and searches infinitives and conjugated for
     assert.ok((await search.search(query)).some((match) => match.verb === verb && match.form === form), query);
   }
   assert.deepEqual(await search.search("sin coincidencias posibles"), []);
+});
+
+test("highlighting recognizes endings and shows irregular stems or whole forms", async () => {
+  const cases = [
+    ["abajar", "presente_indicativo", "yo", "abajo", "", "abaj", "o", "", false],
+    ["escribir", "presente_indicativo", "yo", "escribo", "", "escrib", "o", "", false],
+    ["escribir", "participio", null, "escrito", "", "escrito", "", "", true],
+    ["escribir", "preterito_perfecto_compuesto_indicativo", "yo", "he escrito", "he ", "escrito", "", "", true],
+    ["pensar", "presente_indicativo", "yo", "pienso", "", "piens", "o", "", true],
+    ["tocar", "preterito_perfecto_simple", "yo", "toqué", "", "toqu", "é", "", true],
+    ["tener", "futuro_simple_indicativo", "yo", "tendré", "", "tendr", "é", "", true],
+    ["arrepentirse", "presente_indicativo", "yo", "me arrepiento", "me ", "arrepient", "o", "", true],
+    ["arrepentirse", "imperativo_afirmativo", "tú", "arrepiéntete", "", "arrepiént", "e", "te", true],
+    ["imprimir", "preterito_perfecto_compuesto_indicativo", "yo", "he impreso", "he ", "impreso", "", "", true],
+    ["imprimir", "preterito_perfecto_compuesto_indicativo", "yo", "he imprimido", "he ", "imprim", "ido", "", false],
+    ["hablar", "presente_subjuntivo", "vos", "hablés", "", "habl", "és", "", false],
+    ["lavarse", "imperativo_afirmativo", "nosotros", "lavémonos", "", "lav", "émo", "nos", false],
+    ["lavarse", "imperativo_afirmativo", "vosotros", "lavaos", "", "lav", "a", "os", false],
+    ["oír", "infinitivo", null, "oír", "", "o", "ír", "", false],
+  ];
+  for (const [verb, tense, person, answer, prefix, stem, ending, clitic, changed] of cases) {
+    assert.ok((await database.forms(verb, tense, person)).includes(answer), answer);
+    assert.deepEqual(conjugationParts(answer, await database.regularPatterns(verb, tense, person)),
+      { prefix, stem, ending, clitic, changed }, answer);
+  }
 });
 
 const academyReferences = JSON.parse(await readFile(new URL("./fixtures/rae-forms.json", import.meta.url), "utf8"));

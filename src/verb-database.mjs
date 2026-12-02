@@ -46,11 +46,18 @@ const compoundTenses = {
 };
 const nonfinite = new Set(["infinitivo", "gerundio", "participio", "infinitivo_compuesto", "gerundio_compuesto"]);
 const commands = new Set(["imperativo_afirmativo", "imperativo_negativo"]);
+const regularModels = { ar: "amar", er: "temer", ir: "partir" };
 
 export const formasNoPersonales = Object.freeze([...nonfinite]);
 
 function normalize(text) {
   return text.toLowerCase().trim().replace(/\s+/gu, " ").normalize("NFC");
+}
+
+function personKey(person) {
+  if (person === null) return null;
+  const key = normalize(person).replace(/[úé]/g, (letter) => ({ ú: "u", é: "e" })[letter]);
+  return Object.hasOwn(aliases, key) ? aliases[key] : key;
 }
 
 function variants(cell) {
@@ -119,10 +126,7 @@ export async function openVerbDatabase(manifestUrl, fetchImpl = globalThis.fetch
   async function forms(infinitive, tense, person = null, { includeRestricted = false } = {}) {
     if (!Object.hasOwn(etiquetasDeFormas, tense)) return [];
     const input = normalize(infinitive);
-    if (person !== null) {
-      const normalized = normalize(person).replace(/[úé]/g, (letter) => ({ ú: "u", é: "e" })[letter]);
-      person = Object.hasOwn(aliases, normalized) ? aliases[normalized] : normalized;
-    }
+    person = personKey(person);
     const personIndex = personOrder.indexOf(person);
     if (nonfinite.has(tense) ? person !== null : personIndex < 0) return [];
     if (commands.has(tense) && person === "yo") return [];
@@ -163,6 +167,41 @@ export async function openVerbDatabase(manifestUrl, fetchImpl = globalThis.fetch
     return answers.map((answer) => `${clitics[person]} ${answer}`);
   }
 
+  // Keep the stem, ending and attached pronoun separate for display. Free words are omitted.
+  async function regularPatterns(infinitive, tense, person = null) {
+    const input = normalize(infinitive);
+    const pronominal = input.endsWith("se");
+    const lemma = pronominal ? input.slice(0, -2) : input;
+    const infinitiveEnding = lemma.slice(-2);
+    const verbClass = infinitiveEnding.normalize("NFD").replace(/\u0301/gu, "");
+    if (!Object.hasOwn(regularModels, verbClass)) return [];
+    const root = lemma.slice(0, -2);
+    if (tense === "infinitivo") return [{ stem: root, ending: infinitiveEnding, clitic: pronominal ? "se" : "" }];
+
+    const model = regularModels[verbClass];
+    const usesInfinitive = tense === "futuro_simple_indicativo" || tense === "condicional_simple";
+    const modelStem = usesInfinitive ? model : model.slice(0, -2);
+    const stem = usesInfinitive ? root + verbClass : root;
+    const key = personKey(person);
+    const attachedClitics = { gerundio: "se", imperativo_afirmativo: clitics[key] };
+    const clitic = pronominal ? (attachedClitics[tense] ?? "") : "";
+    const modeled = await forms(model, tense, key);
+    return modeled.flatMap((answer) => {
+      const word = answer.slice(answer.lastIndexOf(" ") + 1);
+      if (!word.startsWith(modelStem)) return [];
+      const ending = word.slice(modelStem.length);
+      const bare = stem + ending;
+      if (!clitic) return [{ stem, ending, clitic }];
+
+      const attached = tense === "gerundio" ? [attachClitic(bare, clitic)] : pronominalCommand(model, bare, key);
+      return attached.map((form) => ({
+        stem: form.slice(0, stem.length),
+        ending: form.slice(stem.length, -clitic.length),
+        clitic,
+      }));
+    });
+  }
+
   return {
     dataVersion: manifest.dataVersion,
     verbCount: manifest.verbCount,
@@ -172,6 +211,7 @@ export async function openVerbDatabase(manifestUrl, fetchImpl = globalThis.fetch
       forms: Object.fromEntries(Object.entries(manifest.search.forms).map(([prefix, filename]) => [prefix, new URL(filename, url)])),
     },
     forms,
+    regularPatterns,
   };
 }
 

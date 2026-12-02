@@ -1,3 +1,4 @@
+import { conjugationParts } from "./conjugation-highlights.mjs";
 import { etiquetasDeFormas, formasNoPersonales, openVerbDatabase } from "./verb-database.mjs";
 import { normalizeSearch, openVerbSearch } from "./verb-search.mjs";
 
@@ -99,10 +100,19 @@ function showAnswers(cell, answers, query) {
     cell.append(node("span", "—", "empty-cell"));
     return;
   }
-  for (const answer of answers) {
+  for (const { text, parts } of answers) {
     const line = node("span", undefined, "answer");
-    if (query && normalizeSearch(answer) === query) line.append(node("mark", answer, "matched"));
-    else line.textContent = answer;
+    const matched = query && normalizeSearch(text) === query;
+    const content = matched ? node("mark", undefined, "matched") : line;
+    if (parts) {
+      const { prefix, stem, ending, clitic, changed } = parts;
+      content.append(prefix, changed && stem ? node("span", stem, "changed") : stem);
+      if (ending) content.append(node("strong", ending, "ending"));
+      content.append(clitic);
+    } else {
+      content.textContent = text;
+    }
+    if (matched) line.append(content);
     cell.append(line);
   }
 }
@@ -113,47 +123,64 @@ function rowHeader(text) {
   return cell;
 }
 
-async function matrix(verb, group, title, forms, query) {
-  const label = title ? `${group.title} · ${title}` : group.title;
-  const container = node("div", undefined, `panel matrix${forms.length < 3 ? " compact" : ""}`);
-  container.tabIndex = 0;
-  container.setAttribute("role", "region");
-  container.setAttribute("aria-label", label);
+async function conjugationAnswers(verb, tense, person) {
+  const [answers, regular] = await Promise.all([
+    database.forms(verb, tense, person), database.regularPatterns(verb, tense, person),
+  ]);
+  return answers.map((text) => ({ text, parts: conjugationParts(text, regular) }));
+}
+
+function detailTable(label, headings, dataRows, query, caption = false) {
+  const container = node("div", undefined, "panel conjugation-table");
   const table = node("table");
-  table.setAttribute("aria-label", label);
-  const heading = table.createTHead().insertRow();
-  for (const text of ["Persona", ...forms.map((form) => etiquetasDeFormas[form])]) {
-    const cell = node("th", text);
-    cell.scope = "col";
-    heading.append(cell);
+  if (caption) table.createCaption().textContent = label;
+  else table.setAttribute("aria-label", label);
+  if (headings) {
+    const heading = table.createTHead().insertRow();
+    for (const text of headings) {
+      const cell = node("th", text);
+      cell.scope = "col";
+      heading.append(cell);
+    }
   }
 
   const body = table.createTBody();
-  await Promise.all((group.people ?? personRows).map(async ([person, name]) => {
+  for (const [name, columns] of dataRows) {
     const row = body.insertRow();
     row.append(rowHeader(name));
-    await Promise.all(forms.map(async (form) => {
-      const cell = row.insertCell();
-      showAnswers(cell, await database.forms(verb, form, person), query);
-    }));
-  }));
+    for (const answers of columns) showAnswers(row.insertCell(), answers, query);
+  }
   container.append(table);
   return container;
 }
 
+async function conjugationTables(verb, group, title, forms, query) {
+  const label = title ? `${group.title} · ${title}` : group.title;
+  const people = group.people ?? personRows;
+  const dataRows = await Promise.all(people.map(async ([person, name]) => [
+    name, await Promise.all(forms.map((tense) => conjugationAnswers(verb, tense, person))),
+  ]));
+  const names = forms.map((form) => etiquetasDeFormas[form]);
+  const wide = detailTable(label, ["Persona", ...names], dataRows, query);
+  wide.classList.add("wide-conjugations");
+
+  const cards = node("div", undefined, "conjugation-cards");
+  for (const [index, name] of names.entries()) {
+    const tenseRows = dataRows.map(([person, columns]) => [person, [columns[index]]]);
+    cards.append(detailTable(name, null, tenseRows, query, true));
+  }
+  const layout = document.createDocumentFragment();
+  layout.append(wide, cards);
+  return layout;
+}
+
 async function nonpersonalTable(verb, query) {
-  const container = node("div", undefined, "panel nonpersonal");
-  const table = node("table");
-  table.setAttribute("aria-label", "Formas no personales");
-  const body = table.createTBody();
-  await Promise.all(formasNoPersonales.map(async (form) => {
-    const row = body.insertRow();
-    row.append(rowHeader(etiquetasDeFormas[form]));
-    const cell = row.insertCell();
-    showAnswers(cell, await database.forms(verb, form), query);
-  }));
-  container.append(table);
-  return container;
+  const dataRows = await Promise.all(formasNoPersonales.map(async (form) => [
+    etiquetasDeFormas[form], [await conjugationAnswers(verb, form, null)],
+  ]));
+  const panel = detailTable("Formas no personales", null, dataRows, query);
+  panel.classList.add("nonpersonal");
+  return panel;
 }
 
 async function renderGroup(verb, group, query) {
@@ -161,7 +188,7 @@ async function renderGroup(verb, group, query) {
   section.id = group.id;
   section.append(node("h2", group.title));
   if (group.matrices) {
-    const matrices = await Promise.all(group.matrices.map(([title, forms]) => matrix(verb, group, title, forms, query)));
+    const matrices = await Promise.all(group.matrices.map(([title, forms]) => conjugationTables(verb, group, title, forms, query)));
     for (const [index, [title]] of group.matrices.entries()) {
       if (title) section.append(node("h3", title));
       section.append(matrices[index]);
@@ -199,7 +226,10 @@ async function showDetail(current, version, focus) {
   try {
     const tables = await Promise.all(groups.map((group) => renderGroup(entry.selected, group, normalizeSearch(current.query))));
     if (version !== revision) return;
-    loading.replaceWith(menu, node("p", "Desliza las tablas para ver más tiempos.", "table-hint"), ...tables);
+    const legend = node("p", undefined, "change-legend");
+    legend.append(node("strong", "Terminación", "ending"), " · ",
+      node("span", "Raíz o forma distinta", "changed"), " respecto al modelo regular.");
+    loading.replaceWith(menu, legend, ...tables);
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   } catch (error) {
     if (version !== revision) return;
@@ -231,7 +261,7 @@ async function showCatalog(current, version, focus) {
       const row = node("tr");
       const name = row.insertCell();
       name.append(link(entry.verb ?? entry.name, address(current.query, page, entry.verb ?? entry.name), undefined, true));
-      if (showMatches) showAnswers(row.insertCell(), entry.form ? [entry.form] : [], query);
+      if (showMatches) showAnswers(row.insertCell(), entry.form ? [{ text: entry.form }] : [], query);
       row.insertCell().textContent = usageLabels[entry.pronominal];
       body.append(row);
     }
