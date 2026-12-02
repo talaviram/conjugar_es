@@ -17,7 +17,7 @@ body { margin: 0; min-height: 100vh; }
 [hidden] { display: none !important; }
 a { color: var(--accent); text-underline-offset: .2em; }
 a:hover { color: #00392d; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .48; }
 :focus-visible { outline: 3px solid #007c68; outline-offset: 3px; }
@@ -57,6 +57,9 @@ tbody tr { border-top: 1px solid var(--line); }
 .catalog-table tbody tr:hover { background: #f5faf7; }
 .catalog-table td:first-child a { display: inline-block; max-width: 100%; font-weight: 690; text-decoration: none; }
 .catalog-table td:first-child a:hover { text-decoration: underline; }
+.verb-cell, .verb-title { display: flex; align-items: center; gap: .55rem; }
+.verb-cell a, .verb-title h1 { min-width: 0; }
+.verb-title { align-items: baseline; gap: .8rem; }
 .catalog-table td:last-child { color: var(--muted); font-size: .92rem; }
 .matched { background: var(--accent-soft); color: #004838; border-radius: .3rem; padding: .12em .35em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .answer { display: block; }
@@ -85,6 +88,30 @@ tbody tr { border-top: 1px solid var(--line); }
 .conjugation-cards th { width: 48%; }
 .footer { padding: 1rem 0 2.25rem; color: var(--muted); font-size: .86rem; }
 
+.icon-button { display: inline-grid; place-items: center; flex: none; width: 2rem; height: 2rem; padding: 0; border: 1px solid transparent; border-radius: .4rem; background: transparent; color: var(--accent); }
+.icon-button:hover { border-color: var(--line); background: var(--accent-soft); }
+.verb-title .translate-verb { align-self: center; width: 2.5rem; height: 2.5rem; border-color: var(--line); background: var(--paper); }
+.verb-title .translate-verb:hover { background: var(--accent-soft); }
+.translate-icon { display: flex; align-items: center; font-size: .63rem; font-weight: 720; line-height: 1; }
+.translate-icon span { display: grid; place-items: center; width: .82rem; height: .95rem; border: 1px solid; border-radius: .2rem; background: var(--paper); }
+.translate-icon span:first-child { transform: translateY(-.15rem); }
+.translate-icon span:last-child { margin-left: -.1rem; transform: translateY(.15rem); }
+#traduccion { width: min(100% - 2rem, 27rem); max-height: calc(100% - 2rem); padding: 1.35rem; border: 1px solid var(--line); border-radius: .85rem; background: var(--paper); color: inherit; box-shadow: 0 1rem 3rem #142b2530; overflow-wrap: anywhere; }
+#traduccion::backdrop { background: #17252476; }
+.translation-header { display: flex; justify-content: space-between; align-items: flex-start; gap: .6rem; margin-bottom: 1.25rem; }
+.translation-header h2 { font-size: 1.6rem; line-height: 1.2; }
+.close-dialog { font-size: 1.5rem; line-height: 1; }
+.translation-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; }
+.language-field { position: relative; }
+.language-field::after { content: ""; position: absolute; right: 1rem; top: 50%; width: .45rem; height: .45rem; border: solid var(--accent); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
+.language-field select { appearance: none; width: 100%; min-height: 2.75rem; padding: .5rem 2rem .5rem .75rem; border: 1px solid #aebfb7; border-radius: .45rem; background: var(--paper); color: inherit; }
+.translate-submit { padding: .5rem .85rem; border: 0; border-radius: .45rem; background: var(--accent); color: var(--paper); font-weight: 650; }
+.translate-submit:hover:enabled { background: #004838; }
+.translation-output { min-height: 3.2rem; margin-top: 1rem; }
+#estado-traduccion { color: var(--muted); }
+#resultado-traduccion { padding: .65rem .8rem; border-radius: .45rem; background: var(--wash); font-size: 1.2rem; font-weight: 660; }
+.translation-source { margin-top: .75rem; color: var(--muted); font-size: .8rem; }
+
 @media (max-width: 58rem) {
   .wide-conjugations { display: none; }
   .conjugation-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: .85rem; align-items: start; }
@@ -99,6 +126,8 @@ tbody tr { border-top: 1px solid var(--line); }
   .catalog-table th:last-child { width: 31%; }
   .catalog-table thead th { font-size: .78rem; }
   .catalog-table td:last-child { font-size: .82rem; }
+  .verb-cell { gap: .2rem; }
+  .verb-cell .icon-button { width: 1.7rem; }
   .pagination { padding: .7rem; }
   .pagination button { padding-inline: .5rem; }
 }

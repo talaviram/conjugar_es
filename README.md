@@ -9,6 +9,8 @@ npm test
 
 Run `npm run dev` to build and serve the verb browser at `http://127.0.0.1:4173/`. The catalog includes fuzzy infinitive search and exact conjugated-form lookup with optional accents. Selecting a verb opens its Spanish conjugation tables. `npm run build` assembles the static site in `dist/`.
 
+The translate icon sends the selected infinitive to MyMemory and saves the chosen target language in the browser. The first translation asks for a language. Later translations reuse that choice, and the dropdown can change it. [MyMemory API](https://mymemory.translated.net/doc/spec.php)
+
 `npm run build:data` writes the standalone catalog to `public/verbs/`. It includes a manifest, 26 conjugation files grouped by the first letter of the infinitive, and a separate search index. Each generated data filename carries a content hash, and the manifest includes the data version and source attribution. Run `python3 scripts/build_verbs.py --output PATH` to build elsewhere. The checked-in snapshots in `data/sources/` let both builds run offline.
 
 ## Browser API

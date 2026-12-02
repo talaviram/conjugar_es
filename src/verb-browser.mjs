@@ -1,4 +1,5 @@
 import { conjugationParts } from "./conjugation-highlights.mjs";
+import { setupTranslationDialog } from "./translation-dialog.mjs";
 import { etiquetasDeFormas, formasNoPersonales, openVerbDatabase } from "./verb-database.mjs";
 import { normalizeSearch, openVerbSearch } from "./verb-search.mjs";
 
@@ -43,6 +44,8 @@ const previous = document.getElementById("anterior");
 const next = document.getElementById("siguiente");
 const pageDescription = document.getElementById("pagina");
 const footer = document.getElementById("fuente");
+const translationDialog = document.getElementById("traduccion");
+const openTranslation = setupTranslationDialog(translationDialog);
 
 let database;
 let catalog;
@@ -63,6 +66,20 @@ function link(text, href, className, route = false) {
   anchor.href = href;
   if (route) anchor.dataset.route = "";
   return anchor;
+}
+
+function translationButton(verb) {
+  const button = node("button", undefined, "icon-button translate-verb");
+  button.type = "button";
+  button.title = `Traducir ${verb}`;
+  button.setAttribute("aria-label", button.title);
+  button.setAttribute("aria-haspopup", "dialog");
+  const icon = node("span", undefined, "translate-icon");
+  icon.setAttribute("aria-hidden", "true");
+  icon.append(node("span", "A"), node("span", "文"));
+  button.append(icon);
+  button.addEventListener("click", () => openTranslation(verb));
+  return button;
 }
 
 function address(query, pageNumber, verb) {
@@ -204,7 +221,10 @@ async function showDetail(current, version, focus) {
   const back = link("Volver a los verbos", address(current.query, current.pageNumber), "back", true);
   const title = node("h1", entry?.selected ?? "Verbo no encontrado");
   title.id = "titulo-verbo";
-  detailView.replaceChildren(back, title);
+  const titleRow = node("div", undefined, "verb-title");
+  if (entry) titleRow.append(translationButton(entry.selected));
+  titleRow.append(title);
+  detailView.replaceChildren(back, titleRow);
   document.title = entry ? `${entry.selected} · Conjugar` : "Verbo no encontrado · Conjugar";
   focusHeading(title, focus);
   if (!entry) return;
@@ -260,7 +280,10 @@ async function showCatalog(current, version, focus) {
     for (const entry of entries.slice((page - 1) * pageSize, page * pageSize)) {
       const row = node("tr");
       const name = row.insertCell();
-      name.append(link(entry.verb ?? entry.name, address(current.query, page, entry.verb ?? entry.name), undefined, true));
+      const verb = entry.verb ?? entry.name;
+      const actions = node("div", undefined, "verb-cell");
+      actions.append(translationButton(verb), link(verb, address(current.query, page, verb), undefined, true));
+      name.append(actions);
       if (showMatches) showAnswers(row.insertCell(), entry.form ? [{ text: entry.form }] : [], query);
       row.insertCell().textContent = usageLabels[entry.pronominal];
       body.append(row);
@@ -283,6 +306,7 @@ async function showCatalog(current, version, focus) {
 
 function showRoute(focus = false) {
   if (!catalog) return;
+  if (translationDialog.open) translationDialog.close();
   clearTimeout(timer);
   const version = ++revision;
   const current = route();

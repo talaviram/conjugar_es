@@ -41,6 +41,26 @@
       </section>
       <section id="detalle" aria-labelledby="titulo-verbo" hidden></section>
     </main>
+    <dialog id="traduccion" aria-labelledby="titulo-traduccion">
+      <header class="translation-header">
+        <h2 id="titulo-traduccion">Traducir <span id="verbo-traduccion"></span></h2>
+        <form method="dialog">
+          <button type="submit" class="icon-button close-dialog" aria-label="Cerrar traducción">×</button>
+        </form>
+      </header>
+      <form id="formulario-traduccion">
+        <label for="idioma-traduccion">Idioma de destino</label>
+        <div class="translation-controls">
+          <div class="language-field"><select id="idioma-traduccion" autofocus></select></div>
+          <button type="submit" class="translate-submit" id="enviar-traduccion">Traducir</button>
+        </div>
+      </form>
+      <div class="translation-output" aria-live="polite" aria-atomic="true">
+        <p id="estado-traduccion"></p>
+        <p id="resultado-traduccion" dir="auto" hidden></p>
+      </div>
+      <p class="translation-source">Traducción automática de <a href="https://mymemory.translated.net/">MyMemory</a></p>
+    </dialog>
     <footer class="layout footer" id="fuente" hidden></footer>
   </body>
 </html>
