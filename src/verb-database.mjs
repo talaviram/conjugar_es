@@ -47,6 +47,8 @@ const compoundTenses = {
 const nonfinite = new Set(["infinitivo", "gerundio", "participio", "infinitivo_compuesto", "gerundio_compuesto"]);
 const commands = new Set(["imperativo_afirmativo", "imperativo_negativo"]);
 
+export const formasNoPersonales = Object.freeze([...nonfinite]);
+
 function normalize(text) {
   return text.toLowerCase().trim().replace(/\s+/gu, " ").normalize("NFC");
 }
@@ -165,6 +167,10 @@ export async function openVerbDatabase(manifestUrl, fetchImpl = globalThis.fetch
     dataVersion: manifest.dataVersion,
     verbCount: manifest.verbCount,
     source: manifest.source,
+    searchFiles: manifest.search && {
+      catalog: new URL(manifest.search.catalog, url),
+      forms: Object.fromEntries(Object.entries(manifest.search.forms).map(([prefix, filename]) => [prefix, new URL(filename, url)])),
+    },
     forms,
   };
 }

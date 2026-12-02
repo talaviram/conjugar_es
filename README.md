@@ -7,7 +7,9 @@ npm run build:data
 npm test
 ```
 
-The build writes `public/verbs/manifest.json` and 26 JSON files grouped by the first letter of the infinitive. Publish the entire `public/verbs/` directory with the app. Each letter filename includes a content hash, and the manifest includes the data version and source attribution. Run `python3 scripts/build_verbs.py --output PATH` to build elsewhere. Generated files can be rebuilt offline from the source snapshots in `data/sources/`.
+Run `npm run dev` to build and serve the verb browser at `http://127.0.0.1:4173/`. The catalog includes fuzzy infinitive search and exact conjugated-form lookup with optional accents. Selecting a verb opens its Spanish conjugation tables. `npm run build` assembles the static site in `dist/`.
+
+`npm run build:data` writes the standalone catalog to `public/verbs/`. It includes a manifest, 26 conjugation files grouped by the first letter of the infinitive, and a separate search index. Each generated data filename carries a content hash, and the manifest includes the data version and source attribution. Run `python3 scripts/build_verbs.py --output PATH` to build elsewhere. The checked-in snapshots in `data/sources/` let both builds run offline.
 
 ## Browser API
 

@@ -5,7 +5,9 @@
     "node": ">=22"
   },
   "scripts": {
+    "build": "python3 scripts/build_site.py",
     "build:data": "python3 scripts/build_verbs.py",
+    "dev": "npm run build && python3 -m http.server 4173 --bind 127.0.0.1 --directory dist",
     "test": "node --test"
   }
 }

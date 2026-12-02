@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test } from "node:test";
 import { etiquetasDeFormas, gradeAnswer, openVerbDatabase } from "../src/verb-database.mjs";
+import { openVerbSearch } from "../src/verb-search.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 let output;
@@ -193,6 +194,35 @@ test("data loads by letter, concurrent lookups share a request, and failures can
     loaded.forms("hacer", "presente_indicativo", "yo"),
   ]), [["hablo"], ["hago"]]);
   assert.equal(requests.length, 3);
+});
+
+test("the browser covers the catalog and searches infinitives and conjugated forms", async () => {
+  const search = await openVerbSearch(database, fileFetch);
+  assert.equal((await search.search("")).length, database.verbCount);
+  assert.equal(search.getVerb("arrepentir").selected, "arrepentirse");
+  assert.equal(search.getVerb("lavarse").selected, "lavarse");
+
+  for (const [query, verb] of [["habalr", "hablar"], ["oir", "oír"], ["arrepentirse", "arrepentirse"]]) {
+    const matches = await search.search(query);
+    assert.ok(matches.some((match) => match.verb === verb), query);
+  }
+  const matches = await search.search("fuimos");
+  assert.deepEqual(matches.filter((match) => match.form).map((match) => match.verb), ["fuir", "ir", "ser"]);
+
+  const cases = [
+    ["me arrepiento", "arrepentirse", "me arrepiento"],
+    ["arrepientete", "arrepentirse", "arrepiéntete"],
+    ["no hables", "hablar", "no hables"],
+    ["no hablés", "hablar", "no hablés"],
+    ["he impreso", "imprimir", "he impreso"],
+    ["han escrito", "escribir", "han escrito"],
+    ["iros", "irse", "iros"],
+    ["lavemonos", "lavarse", "lavémonos"],
+  ];
+  for (const [query, verb, form] of cases) {
+    assert.ok((await search.search(query)).some((match) => match.verb === verb && match.form === form), query);
+  }
+  assert.deepEqual(await search.search("sin coincidencias posibles"), []);
 });
 
 const academyReferences = JSON.parse(await readFile(new URL("./fixtures/rae-forms.json", import.meta.url), "utf8"));

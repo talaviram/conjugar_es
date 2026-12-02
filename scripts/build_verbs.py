@@ -138,6 +138,42 @@ def write_atomic(path, data):
             staging.unlink(missing_ok=True)
 
 
+def write_versioned(output, name, content):
+    payload = json_bytes(content)
+    filename = f"{name}.{sha256(payload)[:16]}.json"
+    path = output / filename
+    if not path.exists() or path.read_bytes() != payload:
+        write_atomic(path, payload)
+    return filename
+
+
+def write_search_index(output, verbs):
+    catalog = []
+    buckets = defaultdict(lambda: defaultdict(list))
+    folding = {0x0301: None, 0x0308: None}
+    for index, (lemma, entry) in enumerate(verbs.items()):
+        catalog.append([lemma, entry["pronominal"]])
+        words = set()
+        for tense, value in entry["forms"].items():
+            for cell in (value,) if tense in NONFINITE else value:
+                if isinstance(cell, list):
+                    words.update(cell)
+                elif cell:
+                    words.add(cell)
+            if tense == "presente_subjuntivo":
+                plural = value[PERSONS.index("vosotros")]
+                for form in plural if isinstance(plural, list) else [plural]:
+                    if form and form.endswith(("áis", "éis")):
+                        words.add(form[:-2] + "s")
+        folded = {unicodedata.normalize("NFC", unicodedata.normalize("NFD", word).translate(folding)) for word in words}
+        for word in folded:
+            buckets[word[:2]][word].append(index)
+    return {
+        "catalog": write_versioned(output, "catalogo", catalog),
+        "forms": {prefix: write_versioned(output, f"formas-{prefix}", entries) for prefix, entries in buckets.items()},
+    }
+
+
 def build(output):
     source = json.loads((SOURCES / "wordkers.json").read_text(encoding="utf-8"))
     for filename, expected in source["files"].items():
@@ -153,22 +189,14 @@ def build(output):
         buckets[lemma[0]][lemma] = entry
 
     output.mkdir(parents=True, exist_ok=True)
-    shard_paths = {}
-    for letter, bucket in buckets.items():
-        payload = json_bytes(bucket)
-        filename = f"{letter}.{sha256(payload)[:16]}.json"
-        path = output / filename
-        if not path.exists() or path.read_bytes() != payload:
-            write_atomic(path, payload)
-        shard_paths[letter] = filename
-
     manifest = {
         "schemaVersion": 2,
         "source": source,
         "personOrder": PERSONS,
         "verbCount": len(verbs),
         "sourceLemmasWithoutForms": without_forms,
-        "shards": shard_paths,
+        "shards": {letter: write_versioned(output, letter, bucket) for letter, bucket in buckets.items()},
+        "search": write_search_index(output, verbs),
     }
     manifest["dataVersion"] = sha256(json_bytes(manifest))[:16]
     write_atomic(output / "manifest.json", json_bytes(manifest))

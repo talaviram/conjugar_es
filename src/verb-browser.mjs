@@ -1,0 +1,306 @@
+import { etiquetasDeFormas, formasNoPersonales, openVerbDatabase } from "./verb-database.mjs";
+import { normalizeSearch, openVerbSearch } from "./verb-search.mjs";
+
+const number = new Intl.NumberFormat("es-ES");
+const pageSize = 25;
+const personRows = [
+  ["yo", "yo"], ["tú", "tú"], ["vos", "vos"], ["él", "él / ella / usted"],
+  ["nosotros", "nosotros / nosotras"], ["vosotros", "vosotros / vosotras"], ["ellos", "ellos / ellas / ustedes"],
+];
+const commandRows = [
+  ["tú", "tú"], ["vos", "vos"], ["usted", "usted"], ["nosotros", "nosotros / nosotras"],
+  ["vosotros", "vosotros / vosotras"], ["ustedes", "ustedes"],
+];
+const groups = [
+  { id: "indicativo", title: "Indicativo", matrices: [
+    ["Tiempos simples", ["presente_indicativo", "preterito_imperfecto_indicativo", "preterito_perfecto_simple", "futuro_simple_indicativo", "condicional_simple"]],
+    ["Tiempos compuestos", ["preterito_perfecto_compuesto_indicativo", "preterito_pluscuamperfecto_indicativo", "preterito_anterior", "futuro_compuesto_indicativo", "condicional_compuesto"]],
+  ] },
+  { id: "subjuntivo", title: "Subjuntivo", matrices: [
+    ["Tiempos simples", ["presente_subjuntivo", "preterito_imperfecto_subjuntivo_ra", "preterito_imperfecto_subjuntivo_se", "futuro_simple_subjuntivo"]],
+    ["Tiempos compuestos", ["preterito_perfecto_compuesto_subjuntivo", "preterito_pluscuamperfecto_subjuntivo_ra", "preterito_pluscuamperfecto_subjuntivo_se", "futuro_compuesto_subjuntivo"]],
+  ] },
+  { id: "imperativo", title: "Imperativo", matrices: [
+    [null, ["imperativo_afirmativo", "imperativo_negativo"]],
+  ], people: commandRows },
+  { id: "formas-no-personales", title: "Formas no personales" },
+];
+const usageLabels = { none: "No pronominal", optional: "También pronominal", required: "Solo pronominal" };
+
+const catalogView = document.getElementById("catalogo");
+const detailView = document.getElementById("detalle");
+const catalogTitle = document.getElementById("titulo-catalogo");
+const searchForm = document.getElementById("busqueda");
+const input = document.getElementById("consulta");
+const clear = document.getElementById("borrar");
+const status = document.getElementById("resultado");
+const panel = document.getElementById("tabla-catalogo");
+const matchesHeading = panel.querySelector("th:nth-child(2)");
+const rows = document.getElementById("verbos");
+const paging = document.getElementById("paginacion");
+const previous = document.getElementById("anterior");
+const next = document.getElementById("siguiente");
+const pageDescription = document.getElementById("pagina");
+const footer = document.getElementById("fuente");
+
+let database;
+let catalog;
+let searchRequest;
+let timer;
+let revision = 0;
+let page = 1;
+
+function node(tag, text, className) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (className) element.className = className;
+  return element;
+}
+
+function link(text, href, className, route = false) {
+  const anchor = node("a", text, className);
+  anchor.href = href;
+  if (route) anchor.dataset.route = "";
+  return anchor;
+}
+
+function address(query, pageNumber, verb) {
+  const url = new URL(location.pathname, location.href);
+  if (query.trim()) url.searchParams.set("q", query);
+  if (pageNumber > 1) url.searchParams.set("pagina", pageNumber);
+  if (verb) url.searchParams.set("verbo", verb);
+  return url;
+}
+
+function route() {
+  const params = new URLSearchParams(location.search);
+  const requestedPage = Number(params.get("pagina"));
+  return {
+    query: (params.get("q") ?? "").slice(0, 60),
+    pageNumber: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
+    verb: params.get("verbo"),
+  };
+}
+
+function navigate(url) {
+  if (location.href !== url.href) history.pushState(null, "", url);
+  window.scrollTo(0, 0);
+  showRoute(true);
+}
+
+function focusHeading(heading, focus) {
+  if (!focus) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
+function showAnswers(cell, answers, query) {
+  if (answers.length === 0) {
+    cell.append(node("span", "—", "empty-cell"));
+    return;
+  }
+  for (const answer of answers) {
+    const line = node("span", undefined, "answer");
+    if (query && normalizeSearch(answer) === query) line.append(node("mark", answer, "matched"));
+    else line.textContent = answer;
+    cell.append(line);
+  }
+}
+
+function rowHeader(text) {
+  const cell = node("th", text);
+  cell.scope = "row";
+  return cell;
+}
+
+async function matrix(verb, group, title, forms, query) {
+  const label = title ? `${group.title} · ${title}` : group.title;
+  const container = node("div", undefined, `panel matrix${forms.length < 3 ? " compact" : ""}`);
+  container.tabIndex = 0;
+  container.setAttribute("role", "region");
+  container.setAttribute("aria-label", label);
+  const table = node("table");
+  table.setAttribute("aria-label", label);
+  const heading = table.createTHead().insertRow();
+  for (const text of ["Persona", ...forms.map((form) => etiquetasDeFormas[form])]) {
+    const cell = node("th", text);
+    cell.scope = "col";
+    heading.append(cell);
+  }
+
+  const body = table.createTBody();
+  await Promise.all((group.people ?? personRows).map(async ([person, name]) => {
+    const row = body.insertRow();
+    row.append(rowHeader(name));
+    await Promise.all(forms.map(async (form) => {
+      const cell = row.insertCell();
+      showAnswers(cell, await database.forms(verb, form, person), query);
+    }));
+  }));
+  container.append(table);
+  return container;
+}
+
+async function nonpersonalTable(verb, query) {
+  const container = node("div", undefined, "panel nonpersonal");
+  const table = node("table");
+  table.setAttribute("aria-label", "Formas no personales");
+  const body = table.createTBody();
+  await Promise.all(formasNoPersonales.map(async (form) => {
+    const row = body.insertRow();
+    row.append(rowHeader(etiquetasDeFormas[form]));
+    const cell = row.insertCell();
+    showAnswers(cell, await database.forms(verb, form), query);
+  }));
+  container.append(table);
+  return container;
+}
+
+async function renderGroup(verb, group, query) {
+  const section = node("section", undefined, "form-group");
+  section.id = group.id;
+  section.append(node("h2", group.title));
+  if (group.matrices) {
+    const matrices = await Promise.all(group.matrices.map(([title, forms]) => matrix(verb, group, title, forms, query)));
+    for (const [index, [title]] of group.matrices.entries()) {
+      if (title) section.append(node("h3", title));
+      section.append(matrices[index]);
+    }
+  } else {
+    section.append(await nonpersonalTable(verb, query));
+  }
+  return section;
+}
+
+async function showDetail(current, version, focus) {
+  const entry = catalog.getVerb(current.verb);
+  const back = link("Volver a los verbos", address(current.query, current.pageNumber), "back", true);
+  const title = node("h1", entry?.selected ?? "Verbo no encontrado");
+  title.id = "titulo-verbo";
+  detailView.replaceChildren(back, title);
+  document.title = entry ? `${entry.selected} · Conjugar` : "Verbo no encontrado · Conjugar";
+  focusHeading(title, focus);
+  if (!entry) return;
+
+  const meta = node("div", undefined, "detail-meta");
+  meta.append(node("span", usageLabels[entry.pronominal]));
+  const alternate = entry.choices.find((choice) => choice !== entry.selected);
+  if (alternate) {
+    const text = alternate === entry.lemma ? "Ver forma no pronominal" : "Ver forma pronominal";
+    meta.append(link(text, address(current.query, current.pageNumber, alternate), undefined, true));
+  }
+  const menu = node("nav", undefined, "detail-menu");
+  menu.setAttribute("aria-label", "Secciones de conjugación");
+  for (const group of groups) menu.append(link(group.title, `#${group.id}`));
+  const loading = node("p", "Cargando conjugaciones…", "result-status");
+  loading.setAttribute("role", "status");
+  detailView.append(meta, loading);
+
+  try {
+    const tables = await Promise.all(groups.map((group) => renderGroup(entry.selected, group, normalizeSearch(current.query))));
+    if (version !== revision) return;
+    loading.replaceWith(menu, node("p", "Desliza las tablas para ver más tiempos.", "table-hint"), ...tables);
+    if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+  } catch (error) {
+    if (version !== revision) return;
+    loading.textContent = "No se pudieron cargar las conjugaciones. Vuelve a abrir el verbo para intentarlo de nuevo.";
+    console.error(error);
+  }
+}
+
+async function showCatalog(current, version, focus) {
+  input.value = current.query;
+  clear.hidden = input.value.length === 0;
+  document.title = "Conjugar · Verbos del español";
+  focusHeading(catalogTitle, focus);
+  if (searchRequest?.query !== current.query) {
+    searchRequest = { query: current.query, promise: catalog.search(current.query) };
+    status.textContent = "Buscando verbos…";
+  }
+  try {
+    const entries = await searchRequest.promise;
+    if (version !== revision) return;
+    const count = entries.length;
+    const pages = Math.ceil(count / pageSize);
+    page = Math.max(1, Math.min(current.pageNumber, pages));
+    const showMatches = entries.some((entry) => entry.form);
+    const query = normalizeSearch(current.query);
+    matchesHeading.hidden = !showMatches;
+    const body = document.createDocumentFragment();
+    for (const entry of entries.slice((page - 1) * pageSize, page * pageSize)) {
+      const row = node("tr");
+      const name = row.insertCell();
+      name.append(link(entry.verb ?? entry.name, address(current.query, page, entry.verb ?? entry.name), undefined, true));
+      if (showMatches) showAnswers(row.insertCell(), entry.form ? [entry.form] : [], query);
+      row.insertCell().textContent = usageLabels[entry.pronominal];
+      body.append(row);
+    }
+    rows.replaceChildren(body);
+    panel.hidden = count === 0;
+    paging.hidden = pages < 2;
+    previous.disabled = page === 1;
+    next.disabled = page === pages;
+    pageDescription.textContent = `Página ${number.format(page)} de ${number.format(pages)}`;
+    status.textContent = count === 0 ? "No se encontraron verbos." : `${number.format(count)} ${count === 1 ? "verbo" : "verbos"}`;
+  } catch (error) {
+    if (version !== revision) return;
+    searchRequest = undefined;
+    panel.hidden = true;
+    status.textContent = "No se pudo completar la búsqueda. Vuelve a intentarlo.";
+    console.error(error);
+  }
+}
+
+function showRoute(focus = false) {
+  if (!catalog) return;
+  clearTimeout(timer);
+  const version = ++revision;
+  const current = route();
+  catalogView.hidden = Boolean(current.verb);
+  detailView.hidden = !current.verb;
+  if (current.verb) showDetail(current, version, focus);
+  else showCatalog(current, version, focus);
+}
+
+function queueSearch(delay) {
+  history.replaceState(null, "", address(input.value, 1));
+  clear.hidden = input.value.length === 0;
+  ++revision;
+  clearTimeout(timer);
+  timer = setTimeout(showRoute, delay);
+}
+
+input.addEventListener("input", (event) => {
+  if (!event.isComposing) queueSearch(140);
+});
+input.addEventListener("compositionend", () => queueSearch(140));
+searchForm.addEventListener("submit", (event) => {
+  event.preventDefault();
+  queueSearch(0);
+});
+clear.addEventListener("click", () => {
+  input.value = "";
+  input.focus();
+  queueSearch(0);
+});
+previous.addEventListener("click", () => navigate(address(route().query, page - 1)));
+next.addEventListener("click", () => navigate(address(route().query, page + 1)));
+document.addEventListener("click", (event) => {
+  const anchor = event.target.closest("a[data-route]");
+  if (!anchor || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  navigate(new URL(anchor.href));
+});
+window.addEventListener("popstate", () => showRoute());
+
+try {
+  database = await openVerbDatabase(new URL("../verbs/manifest.json", import.meta.url));
+  catalog = await openVerbSearch(database);
+  footer.append("Datos de ", link(database.source.authors, database.source.url), " · Base de Molino de Ideas · ",
+    link(database.source.license, database.source.licenseUrl));
+  footer.hidden = false;
+  showRoute();
+} catch (error) {
+  status.textContent = "No se pudo cargar el catálogo. Vuelve a cargar la página para intentarlo de nuevo.";
+  console.error(error);
+}

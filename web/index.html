@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="description" content="Busca un verbo del español y consulta todas sus conjugaciones.">
+    <title>Conjugar · Verbos del español</title>
+    <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./src/verb-browser.mjs"></script>
+  </head>
+  <body>
+    <a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <header class="topbar">
+      <div class="layout topbar-inner">
+        <a class="brand" href="./" data-route>Conjugar<span aria-hidden="true">.</span></a>
+      </div>
+    </header>
+    <main class="layout" id="contenido">
+      <section id="catalogo" aria-labelledby="titulo-catalogo">
+        <h1 id="titulo-catalogo">Verbos del español</h1>
+        <form id="busqueda" role="search">
+          <label for="consulta">Busca por infinitivo o forma conjugada</label>
+          <div class="search-field">
+            <span class="search-icon" aria-hidden="true"></span>
+            <input id="consulta" name="q" type="search" placeholder="Ej. hablar, fuimos, me arrepiento" autocomplete="off" spellcheck="false" maxlength="60">
+            <button type="button" class="quiet" id="borrar" hidden>Borrar</button>
+          </div>
+        </form>
+        <p id="resultado" class="result-status" role="status">Cargando verbos…</p>
+        <div class="panel" id="tabla-catalogo" hidden>
+          <table class="catalog-table" aria-label="Lista de verbos">
+            <thead><tr><th scope="col">Verbo</th><th scope="col">Coincidencia</th><th scope="col">Uso pronominal</th></tr></thead>
+            <tbody id="verbos"></tbody>
+          </table>
+          <nav class="pagination" aria-label="Páginas de resultados" id="paginacion" hidden>
+            <button id="anterior" type="button">Anterior</button>
+            <span id="pagina"></span>
+            <button id="siguiente" type="button">Siguiente</button>
+          </nav>
+        </div>
+      </section>
+      <section id="detalle" aria-labelledby="titulo-verbo" hidden></section>
+    </main>
+    <footer class="layout footer" id="fuente" hidden></footer>
+  </body>
+</html>
