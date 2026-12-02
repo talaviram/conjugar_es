@@ -1,0 +1,241 @@
+[
+  {
+    "verb": "hablar",
+    "source": "https://dle.rae.es/hablar",
+    "checks": [
+      ["infinitivo", null, ["hablar"]],
+      ["gerundio", null, ["hablando"]],
+      ["participio", null, ["hablado"]],
+      ["infinitivo_compuesto", null, ["haber hablado"]],
+      ["gerundio_compuesto", null, ["habiendo hablado"]],
+      ["presente_indicativo", "tú", ["hablas"]],
+      ["presente_indicativo", "vos", ["hablás"]],
+      ["presente_indicativo", "vosotros", ["habláis"]],
+      ["preterito_imperfecto_indicativo", "nosotros", ["hablábamos"]],
+      ["condicional_compuesto", "ustedes", ["habrían hablado"]],
+      ["preterito_perfecto_compuesto_subjuntivo", "yo", ["haya hablado"]],
+      ["imperativo_afirmativo", "vos", ["hablá"]]
+    ]
+  },
+  {
+    "verb": "temer",
+    "source": "https://dle.rae.es/temer",
+    "checks": [
+      ["presente_indicativo", "vos", ["temés"]],
+      ["preterito_imperfecto_indicativo", "nosotros", ["temíamos"]],
+      ["futuro_simple_indicativo", "ustedes", ["temerán"]],
+      ["preterito_perfecto_compuesto_indicativo", "usted", ["ha temido"]],
+      ["futuro_compuesto_subjuntivo", "yo", ["hubiere temido"]]
+    ]
+  },
+  {
+    "verb": "partir",
+    "source": "https://dle.rae.es/partir",
+    "checks": [
+      ["presente_indicativo", "vos", ["partís"]],
+      ["preterito_perfecto_simple", "yo", ["partí"]],
+      ["preterito_anterior", "yo", ["hube partido"]],
+      ["imperativo_afirmativo", "vosotros", ["partid"]]
+    ]
+  },
+  {
+    "verb": "ser",
+    "source": "https://dle.rae.es/ser",
+    "checks": [
+      ["presente_indicativo", "vos", ["sos"]],
+      ["preterito_imperfecto_indicativo", "nosotros", ["éramos"]],
+      ["preterito_perfecto_simple", "yo", ["fui"]],
+      ["imperativo_afirmativo", "tú", ["sé"]]
+    ]
+  },
+  {
+    "verb": "tener",
+    "source": "https://dle.rae.es/tener",
+    "checks": [
+      ["presente_indicativo", "vos", ["tenés"]],
+      ["preterito_perfecto_simple", "yo", ["tuve"]],
+      ["futuro_simple_indicativo", "usted", ["tendrá"]],
+      ["condicional_simple", "vosotros", ["tendríais"]],
+      ["presente_subjuntivo", "yo", ["tenga"]],
+      ["preterito_imperfecto_subjuntivo_ra", "nosotros", ["tuviéramos"]],
+      ["preterito_imperfecto_subjuntivo_se", "nosotros", ["tuviésemos"]],
+      ["futuro_simple_subjuntivo", "nosotros", ["tuviéremos"]],
+      ["preterito_pluscuamperfecto_subjuntivo_ra", "nosotros", ["hubiéramos tenido"]],
+      ["preterito_pluscuamperfecto_subjuntivo_se", "nosotros", ["hubiésemos tenido"]],
+      ["futuro_compuesto_indicativo", "ellos", ["habrán tenido"]],
+      ["preterito_pluscuamperfecto_indicativo", "yo", ["había tenido"]]
+    ]
+  },
+  {
+    "verb": "ir",
+    "source": "https://dle.rae.es/ir",
+    "checks": [
+      ["gerundio", null, ["yendo"]],
+      ["preterito_perfecto_simple", "yo", ["fui"]],
+      ["preterito_perfecto_simple", "él", ["fue"]],
+      ["presente_subjuntivo", "nosotros", ["vayamos"]]
+    ]
+  },
+  {
+    "verb": "irse",
+    "source": "https://www.rae.es/dpd/ir",
+    "checks": [
+      ["imperativo_afirmativo", "tú", ["vete"]],
+      ["imperativo_afirmativo", "vos", ["andate"]],
+      ["imperativo_afirmativo", "vosotros", ["idos", "iros"]],
+      ["imperativo_afirmativo", "nosotros", ["vámonos", "vayámonos"]]
+    ]
+  },
+  {
+    "verb": "arrepentirse",
+    "source": "https://dle.rae.es/arrepentirse",
+    "checks": [
+      ["presente_indicativo", "yo", ["me arrepiento"]],
+      ["preterito_perfecto_compuesto_indicativo", "yo", ["me he arrepentido"]],
+      ["presente_subjuntivo", "nosotros", ["nos arrepintamos"]],
+      ["imperativo_afirmativo", "tú", ["arrepiéntete"]],
+      ["imperativo_afirmativo", "vos", ["arrepentite"]],
+      ["imperativo_afirmativo", "vosotros", ["arrepentíos"]]
+    ]
+  },
+  {
+    "verb": "cerrar",
+    "source": "https://www.rae.es/dpd/voseo",
+    "checks": [
+      ["imperativo_negativo", "vos", ["no cierres", "no cerrés"]]
+    ]
+  },
+  {
+    "verb": "reír",
+    "source": "https://dle.rae.es/re%C3%ADr",
+    "checks": [
+      ["preterito_perfecto_simple", "él", ["rio"]],
+      ["preterito_perfecto_simple", "yo", ["reí"]],
+      ["presente_indicativo", "yo", ["río"]],
+      ["presente_subjuntivo", "vosotros", ["riais"]]
+    ]
+  },
+  {
+    "verb": "tocar",
+    "source": "https://dle.rae.es/tocar",
+    "checks": [
+      ["preterito_perfecto_simple", "yo", ["toqué"]]
+    ]
+  },
+  {
+    "verb": "averiguar",
+    "source": "https://dle.rae.es/averiguar",
+    "checks": [
+      ["preterito_perfecto_simple", "yo", ["averigüé"]],
+      ["presente_subjuntivo", "yo", ["averigüe"]]
+    ]
+  },
+  {
+    "verb": "leer",
+    "source": "https://dle.rae.es/leer",
+    "checks": [
+      ["preterito_perfecto_simple", "él", ["leyó"]],
+      ["gerundio", null, ["leyendo"]],
+      ["participio", null, ["leído"]]
+    ]
+  },
+  {
+    "verb": "dormir",
+    "source": "https://dle.rae.es/dormir",
+    "checks": [
+      ["preterito_perfecto_simple", "ustedes", ["durmieron"]],
+      ["gerundio", null, ["durmiendo"]],
+      ["presente_subjuntivo", "nosotros", ["durmamos"]]
+    ]
+  },
+  {
+    "verb": "imprimir",
+    "source": "https://www.rae.es/dpd/imprimir",
+    "checks": [
+      ["participio", null, ["impreso", "imprimido"]],
+      ["preterito_perfecto_compuesto_indicativo", "yo", ["he impreso", "he imprimido"]]
+    ]
+  },
+  {
+    "verb": "freír",
+    "source": "https://www.rae.es/dpd/fre%C3%ADr",
+    "checks": [
+      ["preterito_perfecto_simple", "él", ["frio"]],
+      ["preterito_perfecto_compuesto_indicativo", "yo", ["he frito", "he freído"]]
+    ]
+  },
+  {
+    "verb": "proveer",
+    "source": "https://www.rae.es/dpd/proveer",
+    "checks": [
+      ["preterito_perfecto_compuesto_indicativo", "yo", ["he provisto", "he proveído"]]
+    ]
+  },
+  {
+    "verb": "bendecir",
+    "source": "https://www.rae.es/dpd/bendecir",
+    "checks": [
+      ["futuro_simple_indicativo", "yo", ["bendeciré"]],
+      ["imperativo_afirmativo", "tú", ["bendice"]],
+      ["preterito_perfecto_compuesto_indicativo", "yo", ["he bendecido"]]
+    ]
+  },
+  {
+    "verb": "erguir",
+    "source": "https://dle.rae.es/erguir",
+    "checks": [
+      ["presente_indicativo", "yo", ["yergo", "irgo"]],
+      ["presente_indicativo", "tú", ["yergues", "irgues"]],
+      ["presente_subjuntivo", "nosotros", ["irgamos", "yergamos"]],
+      ["imperativo_afirmativo", "usted", ["yerga", "irga"]]
+    ]
+  },
+  {
+    "verb": "roer",
+    "source": "https://dle.rae.es/roer",
+    "checks": [
+      ["presente_indicativo", "yo", ["roo", "roigo", "royo"]],
+      ["presente_subjuntivo", "yo", ["roa", "roiga", "roya"]],
+      ["imperativo_afirmativo", "ustedes", ["roan", "roigan", "royan"]]
+    ]
+  },
+  {
+    "verb": "raer",
+    "source": "https://www.rae.es/dpd/raer",
+    "checks": [
+      ["presente_indicativo", "yo", ["raigo", "rayo"]],
+      ["presente_subjuntivo", "tú", ["raigas", "rayas"]]
+    ]
+  },
+  {
+    "verb": "yacer",
+    "source": "https://dle.rae.es/yacer",
+    "checks": [
+      ["presente_indicativo", "yo", ["yazco", "yazgo", "yago"]],
+      ["presente_subjuntivo", "tú", ["yazcas", "yazgas", "yagas"]],
+      ["imperativo_afirmativo", "tú", ["yace", "yaz"]]
+    ]
+  },
+  {
+    "verb": "satisfacer",
+    "source": "https://www.rae.es/dpd/satisfacer",
+    "checks": [
+      ["imperativo_afirmativo", "tú", ["satisfaz", "satisface"]],
+      ["preterito_perfecto_simple", "yo", ["satisfice"]],
+      ["futuro_simple_indicativo", "yo", ["satisfaré"]]
+    ]
+  },
+  {
+    "verb": "balbucir",
+    "source": "https://dle.rae.es/balbucir",
+    "checks": [
+      ["presente_indicativo", "yo", []],
+      ["presente_subjuntivo", "yo", []],
+      ["presente_subjuntivo", "tú", []],
+      ["preterito_perfecto_compuesto_subjuntivo", "yo", ["haya balbucido"]],
+      ["imperativo_afirmativo", "usted", []],
+      ["imperativo_afirmativo", "tú", ["balbuce"]],
+      ["gerundio", null, ["balbuciendo"]]
+    ]
+  }
+]

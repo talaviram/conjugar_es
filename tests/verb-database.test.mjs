@@ -1,0 +1,219 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { after, before, test } from "node:test";
+import { etiquetasDeFormas, gradeAnswer, openVerbDatabase } from "../src/verb-database.mjs";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+let output;
+let manifestUrl;
+let database;
+
+function build() {
+  execFileSync("python3", ["scripts/build_verbs.py", "--output", output], { cwd: root });
+}
+
+async function fileFetch(url) {
+  return new Response(await readFile(url), { headers: { "content-type": "application/json" } });
+}
+
+before(async () => {
+  output = await mkdtemp(join(tmpdir(), "conjugar-verbs-test-"));
+  manifestUrl = pathToFileURL(join(output, "manifest.json"));
+  build();
+  database = await openVerbDatabase(manifestUrl, fileFetch);
+});
+
+after(async () => {
+  if (output) await rm(output, { recursive: true });
+});
+
+test("the offline build is reproducible and every catalog file matches its hash", async () => {
+  const first = await readFile(manifestUrl, "utf8");
+  const manifest = JSON.parse(first);
+  assert.equal(manifest.schemaVersion, 2);
+  build();
+  assert.equal(await readFile(manifestUrl, "utf8"), first);
+
+  let count = 0;
+  for (const [letter, filename] of Object.entries(manifest.shards)) {
+    const bytes = await readFile(join(output, filename));
+    const hash = createHash("sha256").update(bytes).digest("hex");
+    assert.equal(filename, `${letter}.${hash.slice(0, 16)}.json`);
+    for (const [lemma, entry] of Object.entries(JSON.parse(bytes))) {
+      assert.equal(lemma[0], letter);
+      assert.equal(entry.forms.infinitivo, lemma);
+      assert.equal(Object.keys(entry.forms).length, 13);
+      count += 1;
+    }
+  }
+  assert.equal(count, 15143);
+  assert.equal(database.verbCount, count);
+  assert.equal(database.source.license, "CC BY 4.0");
+  assert.deepEqual(manifest.sourceLemmasWithoutForms, ["caler", "eser", "far", "fer", "her", "jar"]);
+});
+
+test("simple forms cover irregulars, spelling changes, mood, and regional persons", async () => {
+  const cases = [
+    [" HABLAR ", "presente_indicativo", "tú", ["hablas"]],
+    ["hablar", "presente_indicativo", "vos", ["hablás"]],
+    ["hablar", "presente_indicativo", "vosotras", ["habláis"]],
+    ["hablar", "presente_indicativo", "ustedes", ["hablan"]],
+    ["hablar", "presente_subjuntivo", "vos", ["hables", "hablés"]],
+    ["tocar", "preterito_perfecto_simple", "yo", ["toqué"]],
+    ["oír", "preterito_perfecto_simple", "ella", ["oyó"]],
+    ["dormir", "preterito_perfecto_simple", "ellos", ["durmieron"]],
+    ["tener", "preterito_imperfecto_subjuntivo_ra", "nosotras", ["tuviéramos"]],
+    ["tener", "preterito_imperfecto_subjuntivo_se", "nosotros", ["tuviésemos"]],
+    ["tener", "futuro_simple_subjuntivo", "él", ["tuviere"]],
+    ["dar", "imperativo_afirmativo", "usted", ["dé"]],
+    ["hablar", "imperativo_negativo", "vos", ["no hables", "no hablés"]],
+  ];
+  for (const [lemma, tense, person, expected] of cases) {
+    assert.deepEqual(await database.forms(lemma, tense, person), expected, [lemma, tense, person].join(" "));
+  }
+  assert.deepEqual(new Set(await database.forms("apostar", "presente_indicativo", "yo")), new Set(["aposto", "apuesto"]));
+});
+
+test("compound forms preserve both participles and the correct haber", async () => {
+  const cases = [
+    ["hablar", "preterito_perfecto_compuesto_indicativo", "yo", ["he hablado"]],
+    ["hablar", "preterito_perfecto_compuesto_indicativo", "vos", ["has hablado"]],
+    ["ver", "preterito_pluscuamperfecto_indicativo", "ella", ["había visto"]],
+    ["hacer", "preterito_anterior", "yo", ["hube hecho"]],
+    ["decir", "futuro_compuesto_indicativo", "ellos", ["habrán dicho"]],
+    ["romper", "condicional_compuesto", "vosotros", ["habríais roto"]],
+    ["freír", "preterito_perfecto_compuesto_subjuntivo", "yo", ["haya frito", "haya freído"]],
+    ["proveer", "preterito_pluscuamperfecto_subjuntivo_ra", "yo", ["hubiera provisto", "hubiera proveído"]],
+    ["imprimir", "preterito_pluscuamperfecto_subjuntivo_se", "yo", ["hubiese impreso", "hubiese imprimido"]],
+    ["poner", "futuro_compuesto_subjuntivo", "yo", ["hubiere puesto"]],
+    ["ver", "gerundio_compuesto", null, ["habiendo visto"]],
+    ["arrepentirse", "infinitivo_compuesto", null, ["haberse arrepentido"]],
+    ["arrepentirse", "gerundio_compuesto", null, ["habiéndose arrepentido"]],
+  ];
+  for (const [lemma, tense, person, expected] of cases) {
+    assert.deepEqual(await database.forms(lemma, tense, person), expected, [lemma, tense, person].join(" "));
+  }
+});
+
+test("pronominal forms position clitics and preserve stress", async () => {
+  const cases = [
+    ["arrepentir", "presente_indicativo", "yo", ["me arrepiento"]],
+    ["arrepentirse", "imperativo_afirmativo", "tú", ["arrepiéntete"]],
+    ["arrepentirse", "imperativo_afirmativo", "vos", ["arrepentite"]],
+    ["arrepentirse", "imperativo_afirmativo", "vosotros", ["arrepentíos"]],
+    ["arrepentirse", "imperativo_negativo", "tú", ["no te arrepientas"]],
+    ["arrepentirse", "preterito_perfecto_compuesto_indicativo", "nosotros", ["nos hemos arrepentido"]],
+    ["arrepentirse", "infinitivo", null, ["arrepentirse"]],
+    ["arrepentirse", "gerundio", null, ["arrepintiéndose"]],
+    ["arrepentirse", "participio", null, ["arrepentido"]],
+    ["sentarse", "imperativo_afirmativo", "nosotros", ["sentémonos"]],
+    ["sentarse", "imperativo_afirmativo", "vosotros", ["sentaos"]],
+    ["irse", "imperativo_afirmativo", "tú", ["vete"]],
+    ["irse", "imperativo_afirmativo", "vos", ["andate"]],
+    ["irse", "imperativo_afirmativo", "nosotros", ["vámonos", "vayámonos"]],
+    ["irse", "imperativo_afirmativo", "vosotros", ["idos", "iros"]],
+    ["reírse", "imperativo_afirmativo", "tú", ["ríete"]],
+    ["reírse", "imperativo_afirmativo", "vos", ["reíte"]],
+    ["reírse", "gerundio", null, ["riéndose"]],
+    ["lavar", "presente_indicativo", "yo", ["lavo"]],
+    ["lavarse", "presente_indicativo", "yo", ["me lavo"]],
+  ];
+  for (const [lemma, tense, person, expected] of cases) {
+    assert.deepEqual(await database.forms(lemma, tense, person), expected, [lemma, tense, person].join(" "));
+  }
+});
+
+test("all source pronominal paradigms produce well-formed command and gerund strings", async () => {
+  const manifest = JSON.parse(await readFile(manifestUrl, "utf8"));
+  for (const filename of Object.values(manifest.shards)) {
+    const entries = JSON.parse(await readFile(join(output, filename), "utf8"));
+    for (const [lemma, entry] of Object.entries(entries)) {
+      if (entry.pronominal === "none") continue;
+      const infinitive = lemma + "se";
+      const options = { includeRestricted: true };
+      const gerunds = await database.forms(infinitive, "gerundio");
+      assert.ok(gerunds.length, infinitive);
+      const commands = await Promise.all(manifest.personOrder.map((person) =>
+        database.forms(infinitive, "imperativo_afirmativo", person, options)));
+      for (const answer of [...gerunds, ...commands.flat()]) {
+        assert.match(answer, /^[a-záéíóúüñ]+$/u, infinitive);
+        assert.doesNotMatch(answer, /undefined|[áéíóú].*[áéíóú]/u, infinitive);
+      }
+    }
+  }
+});
+
+test("rare cells stay out of default practice and unavailable cells are empty", async () => {
+  assert.deepEqual(await database.forms("llover", "presente_indicativo", "yo"), []);
+  assert.deepEqual(await database.forms("llover", "preterito_perfecto_compuesto_indicativo", "yo"), []);
+  assert.deepEqual(await database.forms("llover", "presente_indicativo", "él"), ["llueve"]);
+  assert.deepEqual(await database.forms("llover", "presente_indicativo", "yo", { includeRestricted: true }), ["lluevo"]);
+  assert.deepEqual(await database.forms("concernir", "presente_indicativo", "ellos"), ["conciernen"]);
+  assert.deepEqual(await database.forms("abolir", "presente_indicativo", "yo"), ["abolo"]);
+  assert.deepEqual(await database.forms("soler", "imperativo_afirmativo", "usted"), []);
+  assert.deepEqual(await database.forms("haber", "imperativo_negativo", "tú"), []);
+  assert.deepEqual(await database.forms("hablar", "imperativo_negativo", "yo"), []);
+  assert.deepEqual(await database.forms("serse", "presente_indicativo", "yo"), []);
+  assert.deepEqual(await database.forms("canturrearear", "presente_indicativo", "yo"), []);
+  assert.deepEqual(await database.forms("hablar", "gerundio", "yo"), []);
+  assert.deepEqual(await database.forms("hablar", "constructor", "yo"), []);
+});
+
+test("answer grading distinguishes accents from spelling and accepts variants", () => {
+  assert.equal(gradeAnswer(" ¡ NO    TE   VAYAS ! ", ["no te vayas"]), "correct");
+  assert.equal(gradeAnswer(" oi\u0301 ", ["oí"]), "correct");
+  assert.equal(gradeAnswer("he imprimido", ["he impreso", "he imprimido"]), "correct");
+  assert.equal(gradeAnswer("hablas", ["hablás"]), "accent");
+  assert.equal(gradeAnswer("toco", ["toqué"]), "incorrect");
+  assert.equal(gradeAnswer("anadió", ["añadió"]), "incorrect");
+  assert.equal(gradeAnswer("averigue", ["averigüe"]), "incorrect");
+  assert.equal(gradeAnswer("", []), "incorrect");
+});
+
+test("data loads by letter, concurrent lookups share a request, and failures can retry", async () => {
+  const requests = [];
+  let fail = true;
+  const loaded = await openVerbDatabase(manifestUrl, async (url) => {
+    requests.push(url.pathname);
+    if (fail && /\/h\./u.test(url.pathname)) {
+      fail = false;
+      return new Response(null, { status: 503 });
+    }
+    return fileFetch(url);
+  });
+  assert.equal(requests.length, 1);
+  await assert.rejects(loaded.forms("hablar", "presente_indicativo", "yo"), /503/u);
+  assert.deepEqual(await Promise.all([
+    loaded.forms("hablar", "presente_indicativo", "yo"),
+    loaded.forms("hacer", "presente_indicativo", "yo"),
+  ]), [["hablo"], ["hago"]]);
+  assert.equal(requests.length, 3);
+});
+
+const academyReferences = JSON.parse(await readFile(new URL("./fixtures/rae-forms.json", import.meta.url), "utf8"));
+
+test("every reference form has a Spanish display label", () => {
+  const referencedForms = new Set(academyReferences.flatMap(({ checks }) => checks.map(([form]) => form)));
+  assert.deepEqual(new Set(Object.keys(etiquetasDeFormas)), referencedForms);
+  assert.equal(etiquetasDeFormas.preterito_perfecto_simple, "Pretérito perfecto simple");
+  assert.equal(etiquetasDeFormas.preterito_imperfecto_subjuntivo_se, "Pretérito imperfecto de subjuntivo (-se)");
+});
+
+test("the accepted forms agree with the sampled RAE and ASALE references", async (suite) => {
+  for (const { verb, source, checks } of academyReferences) {
+    for (const [tense, person, expected] of checks) {
+      await suite.test([verb, tense, person].filter(Boolean).join(" "), async () => {
+        const actual = await database.forms(verb, tense, person);
+        assert.deepEqual(new Set(actual), new Set(expected), source);
+        if (expected.length === 0) {
+          assert.deepEqual(await database.forms(verb, tense, person, { includeRestricted: true }), [], source);
+        }
+      });
+    }
+  }
+});

@@ -1,0 +1,183 @@
+import { attachClitic } from "./spanish-stress.mjs";
+
+export const etiquetasDeFormas = Object.freeze({
+  presente_indicativo: "Presente de indicativo",
+  preterito_imperfecto_indicativo: "Pretérito imperfecto de indicativo",
+  preterito_perfecto_simple: "Pretérito perfecto simple",
+  futuro_simple_indicativo: "Futuro simple de indicativo",
+  condicional_simple: "Condicional simple",
+  preterito_perfecto_compuesto_indicativo: "Pretérito perfecto compuesto de indicativo",
+  preterito_pluscuamperfecto_indicativo: "Pretérito pluscuamperfecto de indicativo",
+  preterito_anterior: "Pretérito anterior",
+  futuro_compuesto_indicativo: "Futuro compuesto de indicativo",
+  condicional_compuesto: "Condicional compuesto",
+  presente_subjuntivo: "Presente de subjuntivo",
+  preterito_imperfecto_subjuntivo_ra: "Pretérito imperfecto de subjuntivo (-ra)",
+  preterito_imperfecto_subjuntivo_se: "Pretérito imperfecto de subjuntivo (-se)",
+  futuro_simple_subjuntivo: "Futuro simple de subjuntivo",
+  preterito_perfecto_compuesto_subjuntivo: "Pretérito perfecto compuesto de subjuntivo",
+  preterito_pluscuamperfecto_subjuntivo_ra: "Pretérito pluscuamperfecto de subjuntivo (-ra)",
+  preterito_pluscuamperfecto_subjuntivo_se: "Pretérito pluscuamperfecto de subjuntivo (-se)",
+  futuro_compuesto_subjuntivo: "Futuro compuesto de subjuntivo",
+  imperativo_afirmativo: "Imperativo afirmativo",
+  imperativo_negativo: "Imperativo negativo",
+  infinitivo: "Infinitivo",
+  gerundio: "Gerundio",
+  participio: "Participio",
+  infinitivo_compuesto: "Infinitivo compuesto",
+  gerundio_compuesto: "Gerundio compuesto",
+});
+
+const personOrder = ["yo", "tu", "vos", "el", "nosotros", "vosotros", "ellos"];
+const aliases = { ella: "el", usted: "el", nosotras: "nosotros", vosotras: "vosotros", ellas: "ellos", ustedes: "ellos" };
+const clitics = { yo: "me", tu: "te", vos: "te", el: "se", nosotros: "nos", vosotros: "os", ellos: "se" };
+const compoundTenses = {
+  preterito_perfecto_compuesto_indicativo: "presente_indicativo",
+  preterito_pluscuamperfecto_indicativo: "preterito_imperfecto_indicativo",
+  preterito_anterior: "preterito_perfecto_simple",
+  futuro_compuesto_indicativo: "futuro_simple_indicativo",
+  condicional_compuesto: "condicional_simple",
+  preterito_perfecto_compuesto_subjuntivo: "presente_subjuntivo",
+  preterito_pluscuamperfecto_subjuntivo_ra: "preterito_imperfecto_subjuntivo_ra",
+  preterito_pluscuamperfecto_subjuntivo_se: "preterito_imperfecto_subjuntivo_se",
+  futuro_compuesto_subjuntivo: "futuro_simple_subjuntivo",
+  infinitivo_compuesto: "infinitivo",
+  gerundio_compuesto: "gerundio",
+};
+const nonfinite = new Set(["infinitivo", "gerundio", "participio", "infinitivo_compuesto", "gerundio_compuesto"]);
+const commands = new Set(["imperativo_afirmativo", "imperativo_negativo"]);
+
+function normalize(text) {
+  return text.toLowerCase().trim().replace(/\s+/gu, " ").normalize("NFC");
+}
+
+function variants(cell) {
+  if (Array.isArray(cell)) return [...cell];
+  return cell ? [cell] : [];
+}
+
+function simpleForms(verb, tense, person, personIndex) {
+  const cell = verb.forms[tense];
+  if (nonfinite.has(tense)) return variants(cell);
+
+  const forms = variants(cell?.[personIndex]);
+  if (person === "vos" && tense === "presente_subjuntivo" && forms.length) {
+    for (const form of variants(cell[personOrder.indexOf("vosotros")])) {
+      // The stressed voseo variants correspond to -áis/-éis without the i.
+      const alternate = form.replace(/([áé])is$/u, "$1s");
+      if (alternate !== form && !forms.includes(alternate)) forms.push(alternate);
+    }
+  }
+  return forms;
+}
+
+function restricted(verb, tense, person) {
+  return (verb.practicePersons && !verb.practicePersons.includes(person)) ||
+    (commands.has(tense) && verb.restrictCommands) || verb.restricted?.[tense]?.includes(person);
+}
+
+function pronominalCommand(lemma, form, person) {
+  if (person === "vosotros") {
+    if (lemma === "ir") return ["idos", "iros"];
+    if (/[ií]d$/u.test(form)) return [form.slice(0, -2) + "íos"];
+    return [form.slice(0, -1) + "os"];
+  }
+  return [attachClitic(form, clitics[person], person === "nosotros" && form.endsWith("s"))];
+}
+
+async function fetchJSON(fetchImpl, url) {
+  const response = await fetchImpl(url);
+  if (!response.ok) throw new Error(`Could not load verb data (${response.status}): ${url}`);
+  return response.json();
+}
+
+/** Load the catalog index. Letter files are fetched on demand and cached for this instance. */
+export async function openVerbDatabase(manifestUrl, fetchImpl = globalThis.fetch) {
+  const url = new URL(manifestUrl, globalThis.location?.href);
+  const manifest = await fetchJSON(fetchImpl, url);
+  if (manifest.schemaVersion !== 2 || manifest.personOrder?.join() !== personOrder.join()) {
+    throw new Error("Unsupported verb database schema");
+  }
+  const shards = new Map();
+
+  async function find(lemma) {
+    const letter = lemma[0];
+    if (!Object.hasOwn(manifest.shards, letter)) return undefined;
+    if (!shards.has(letter)) {
+      const request = fetchJSON(fetchImpl, new URL(manifest.shards[letter], url)).catch((error) => {
+        shards.delete(letter);
+        throw error;
+      });
+      shards.set(letter, request);
+    }
+    const entries = await shards.get(letter);
+    return Object.hasOwn(entries, lemma) ? entries[lemma] : undefined;
+  }
+
+  async function forms(infinitive, tense, person = null, { includeRestricted = false } = {}) {
+    if (!Object.hasOwn(etiquetasDeFormas, tense)) return [];
+    const input = normalize(infinitive);
+    if (person !== null) {
+      const normalized = normalize(person).replace(/[úé]/g, (letter) => ({ ú: "u", é: "e" })[letter]);
+      person = Object.hasOwn(aliases, normalized) ? aliases[normalized] : normalized;
+    }
+    const personIndex = personOrder.indexOf(person);
+    if (nonfinite.has(tense) ? person !== null : personIndex < 0) return [];
+    if (commands.has(tense) && person === "yo") return [];
+
+    const pronominal = input.endsWith("se");
+    const lemma = pronominal ? input.slice(0, -2) : input;
+    const verb = await find(lemma);
+    if (!verb || (pronominal && verb.pronominal === "none")) return [];
+    const withClitic = pronominal || verb.pronominal === "required";
+    const isCompound = Object.hasOwn(compoundTenses, tense);
+    const simpleTense = isCompound ? compoundTenses[tense] : tense;
+    const sourceTense = tense === "imperativo_negativo" ? "presente_subjuntivo" : simpleTense;
+
+    if (person !== null && !includeRestricted &&
+        (restricted(verb, tense, person) || restricted(verb, sourceTense, person) ||
+         (tense === "imperativo_negativo" && restricted(verb, "imperativo_afirmativo", person)))) return [];
+
+    if (isCompound) {
+      const auxiliaries = simpleForms(await find("haber"), simpleTense, person, personIndex);
+      const clitic = withClitic ? clitics[person] : undefined;
+      return auxiliaries.flatMap((auxiliary) => {
+        const head = !withClitic ? auxiliary :
+          clitic ? `${clitic} ${auxiliary}` : attachClitic(auxiliary, "se");
+        return variants(verb.forms.participio).map((participle) => `${head} ${participle}`);
+      });
+    }
+    if (!Object.hasOwn(verb.forms, sourceTense)) return [];
+    const answers = simpleForms(verb, sourceTense, person, personIndex);
+    if (tense === "imperativo_negativo") {
+      const prefix = withClitic ? `no ${clitics[person]} ` : "no ";
+      return answers.map((answer) => prefix + answer);
+    }
+    if (!withClitic || tense === "participio") return answers;
+    if (tense === "imperativo_afirmativo") {
+      return [...new Set(answers.flatMap((answer) => pronominalCommand(lemma, answer, person)))];
+    }
+    if (person === null) return answers.map((answer) => attachClitic(answer, "se"));
+    return answers.map((answer) => `${clitics[person]} ${answer}`);
+  }
+
+  return {
+    dataVersion: manifest.dataVersion,
+    verbCount: manifest.verbCount,
+    source: manifest.source,
+    forms,
+  };
+}
+
+function withoutAcute(text) {
+  return text.normalize("NFD").replace(/\u0301/gu, "");
+}
+
+/** Accent mistakes receive their own result so a quiz can offer a second try. */
+export function gradeAnswer(answer, expected) {
+  const normalized = normalize(answer).replace(/^¡\s*|\s*!$/gu, "");
+  const forms = expected.map(normalize);
+  if (forms.includes(normalized)) return "correct";
+  if (forms.some((form) => withoutAcute(form) === withoutAcute(normalized))) return "accent";
+  return "incorrect";
+}

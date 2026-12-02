@@ -1,0 +1,53 @@
+# Spanish verb database
+
+This database provides Spanish conjugations and answer checking for a practice app. The build uses a checked-in, checksum-verified source snapshot. Use Python 3 and Node.js 22 or later. The build and tests use only standard libraries, so a fresh checkout can run the commands below without installing dependencies.
+
+```sh
+npm run build:data
+npm test
+```
+
+The build writes `public/verbs/manifest.json` and 26 JSON files grouped by the first letter of the infinitive. Publish the entire `public/verbs/` directory with the app. Each letter filename includes a content hash, and the manifest includes the data version and source attribution. Run `python3 scripts/build_verbs.py --output PATH` to build elsewhere. Generated files can be rebuilt offline from the source snapshots in `data/sources/`.
+
+## Browser API
+
+```js
+import { etiquetasDeFormas, gradeAnswer, openVerbDatabase } from "./src/verb-database.mjs";
+
+const database = await openVerbDatabase("/verbs/manifest.json");
+const answers = await database.forms("arrepentirse", "imperativo_afirmativo", "tú");
+// ["arrepiéntete"]
+gradeAnswer("arrepientete", answers); // "accent"
+etiquetasDeFormas.imperativo_afirmativo; // "Imperativo afirmativo"
+
+const variants = await database.forms("imprimir", "preterito_perfecto_compuesto_indicativo", "yo");
+// ["he impreso", "he imprimido"]
+gradeAnswer("he imprimido", variants); // "correct"
+```
+
+`forms(infinitive, tense, person?, options?)` returns an array of accepted forms, with the default form first. Omit `person` for non-finite forms. For finite forms, use `yo`, `tú`, `vos`, `él`, `ella`, `usted`, `nosotros`, `nosotras`, `vosotros`, `vosotras`, `ellos`, `ellas`, or `ustedes`. For third-person commands, the prompt should use `usted` or `ustedes`. A missing or restricted cell returns an empty array, which a practice round can skip. Pass `{ includeRestricted: true }` as the fourth argument for reference lookup of uncommon source forms.
+
+An infinitive ending in `-se` requests pronominal forms, including `me arrepiento`, `no te arrepientas`, and `arrepiéntete`. A pronominal-only lemma also works without the suffix. `gradeAnswer` returns `correct`, `accent`, or `incorrect`. It accepts case, spacing, and Unicode normalization differences and distinguishes acute accents from spelling differences such as `n` versus `ñ`.
+
+The form IDs use Spanish names in both the generated files and the lookup API. Use `etiquetasDeFormas` for the accented Spanish labels shown to learners. [RAE and ASALE conjugation models](https://www.rae.es/dpd/ayuda/modelos-de-conjugacion-verbal)
+
+| Formas | Identificadores |
+| --- | --- |
+| Indicativo simple | `presente_indicativo`, `preterito_imperfecto_indicativo`, `preterito_perfecto_simple`, `futuro_simple_indicativo`, `condicional_simple` |
+| Subjuntivo simple | `presente_subjuntivo`, `preterito_imperfecto_subjuntivo_ra`, `preterito_imperfecto_subjuntivo_se`, `futuro_simple_subjuntivo` |
+| Imperativo | `imperativo_afirmativo`, `imperativo_negativo` |
+| Indicativo compuesto | `preterito_perfecto_compuesto_indicativo`, `preterito_pluscuamperfecto_indicativo`, `preterito_anterior`, `futuro_compuesto_indicativo`, `condicional_compuesto` |
+| Subjuntivo compuesto | `preterito_perfecto_compuesto_subjuntivo`, `preterito_pluscuamperfecto_subjuntivo_ra`, `preterito_pluscuamperfecto_subjuntivo_se`, `futuro_compuesto_subjuntivo` |
+| Formas no personales | `infinitivo`, `gerundio`, `participio`, `infinitivo_compuesto`, `gerundio_compuesto` |
+
+## Data and attribution
+
+*Conjugador del español*, Karb and Sil (Wordkers), CC BY 4.0, a partir de la base del conjugador del Molino de Ideas. Snapshot dated November 28, 2026. [Source and attribution](https://datos.wordkers.com/conjugador/) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+
+The build normalizes spellings and tense IDs, retains alternatives from the source, combines metadata rows that share an infinitive, and applies the sourced corrections in [data/editorial.json](data/editorial.json). It imports 15,143 distinct infinitives with complete simple paradigms. Six additional headwords appear only in the source metadata and are listed in the manifest. The browser composes perfect forms with *haber* and supplies negative commands and pronominal forms. [RAE on voseo](https://www.rae.es/dpd/voseo) · [RAE on clitic spelling](https://www.rae.es/diccionario-estudiante/docs/ortografia.pdf#page=16)
+
+Coverage of regional variants and rare usages follows the source and the documented corrections. Where two senses share an infinitive, the database accepts alternatives at the spelling level. A quiz targeting a specific sense would need sense-specific prompts and answer data.
+
+## Reference tests
+
+`npm test` builds the database in a temporary directory, verifies reproducibility and catalog integrity, and runs lookup and answer-grading tests. The same command checks our answers against a sample of entries in the RAE and ASALE dictionaries. [The test cases](tests/fixtures/rae-forms.json) record the tense, person, accepted spellings, and source URL for each example. The suite compares complete answer sets for those cells so it catches extra answers as well as missing variants. The tests run offline. [Diccionario de la lengua española](https://dle.rae.es/) · [Diccionario panhispánico de dudas](https://www.rae.es/dpd/)

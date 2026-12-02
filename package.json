@@ -1,0 +1,11 @@
+{
+  "name": "conjugar",
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build:data": "python3 scripts/build_verbs.py",
+    "test": "node --test"
+  }
+}
