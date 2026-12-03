@@ -16,8 +16,7 @@
       </div>
     </header>
     <main class="layout" id="contenido">
-      <section id="catalogo" aria-labelledby="titulo-catalogo">
-        <h1 id="titulo-catalogo">Verbos del español</h1>
+      <section id="catalogo" aria-label="Catálogo de verbos">
         <form id="busqueda" role="search">
           <label for="consulta">Busca por infinitivo o forma conjugada</label>
           <div class="search-field">
@@ -78,8 +77,45 @@
       </section>
       <section id="detalle" aria-labelledby="titulo-verbo" hidden></section>
     </main>
-    <dialog id="traduccion" aria-labelledby="titulo-traduccion">
-      <header class="translation-header">
+    <footer class="bottom-bar">
+      <div class="layout bottom-bar-inner">
+        <button id="abrir-ajustes" type="button" class="icon-button settings-button" aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" aria-controls="ajustes">
+          <span aria-hidden="true">⚙︎</span>
+        </button>
+      </div>
+    </footer>
+    <dialog id="ajustes" class="app-dialog" aria-labelledby="titulo-ajustes">
+      <header class="dialog-header">
+        <h2 id="titulo-ajustes">Ajustes</h2>
+        <form method="dialog">
+          <button type="submit" class="icon-button close-dialog" aria-label="Cerrar ajustes">×</button>
+        </form>
+      </header>
+      <div class="settings-tabs" role="tablist" aria-label="Secciones de ajustes">
+        <button id="pestana-general" type="button" role="tab" aria-selected="true" aria-controls="ajustes-general" autofocus>General</button>
+        <button id="pestana-acerca" type="button" role="tab" aria-selected="false" aria-controls="ajustes-acerca" tabindex="-1">Acerca de</button>
+      </div>
+      <div id="ajustes-general" role="tabpanel" aria-labelledby="pestana-general">
+        <label for="idioma-predeterminado">Idioma de traducción predeterminado</label>
+        <div class="language-field">
+          <select id="idioma-predeterminado" aria-describedby="proveedor-traduccion">
+            <option value="">Preguntar al traducir</option>
+          </select>
+        </div>
+        <p id="proveedor-traduccion" class="translation-source">Traducción automática de <a href="https://mymemory.translated.net/">MyMemory</a>.</p>
+        <fieldset class="person-options">
+          <legend>Personas en las tablas</legend>
+          <label><input type="checkbox" value="vos" checked> Mostrar vos</label>
+          <label><input type="checkbox" value="vosotros" checked> Mostrar vosotros / vosotras</label>
+        </fieldset>
+      </div>
+      <div id="ajustes-acerca" class="settings-credits" role="tabpanel" aria-labelledby="pestana-acerca" hidden>
+        <h3>Fuentes y licencias</h3>
+        <ul id="fuentes"></ul>
+      </div>
+    </dialog>
+    <dialog id="traduccion" class="app-dialog" aria-labelledby="titulo-traduccion">
+      <header class="dialog-header">
         <h2 id="titulo-traduccion">Traducir <span id="verbo-traduccion"></span></h2>
         <form method="dialog">
           <button type="submit" class="icon-button close-dialog" aria-label="Cerrar traducción">×</button>
@@ -98,6 +134,5 @@
       </div>
       <p class="translation-source">Traducción automática de <a href="https://mymemory.translated.net/">MyMemory</a></p>
     </dialog>
-    <footer class="layout footer" id="fuente" hidden></footer>
   </body>
 </html>

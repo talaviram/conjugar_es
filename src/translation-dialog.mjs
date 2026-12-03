@@ -1,13 +1,12 @@
-import { createVerbTranslator, suggestedTranslationLanguage, translationLanguages, translationPreferences, TranslationLimitError } from "./verb-translation.mjs";
+import { createVerbTranslator, suggestedTranslationLanguage, translationLanguages, TranslationLimitError } from "./verb-translation.mjs";
 
-export function setupTranslationDialog(dialog) {
+export function setupTranslationDialog(dialog, preferences) {
   const verbName = dialog.querySelector("#verbo-traduccion");
   const form = dialog.querySelector("#formulario-traduccion");
   const language = dialog.querySelector("#idioma-traduccion");
   const submit = dialog.querySelector("#enviar-traduccion");
   const status = dialog.querySelector("#estado-traduccion");
   const result = dialog.querySelector("#resultado-traduccion");
-  const preferences = translationPreferences();
   const translate = createVerbTranslator();
   let selectedVerb;
   let revision = 0;

@@ -11,7 +11,11 @@ test("the first translation suggests a supported browser language or English", (
 
 test("the last confirmed language persists across page loads and works with blocked storage", () => {
   const saved = new Map();
-  const storage = () => ({ getItem: (key) => saved.get(key), setItem: (key, value) => saved.set(key, value) });
+  const storage = () => ({
+    getItem: (key) => saved.get(key),
+    setItem: (key, value) => saved.set(key, value),
+    removeItem: (key) => saved.delete(key),
+  });
   const first = translationPreferences(storage);
   assert.equal(first.read(), undefined);
   first.save("en");
@@ -19,11 +23,21 @@ test("the last confirmed language persists across page loads and works with bloc
   assert.equal(translationPreferences(storage).read(), "he");
   first.save("es");
   assert.equal(first.read(), "he");
+  first.clear();
+  assert.equal(translationPreferences(storage).read(), undefined);
 
   const blocked = translationPreferences(() => { throw new Error("storage disabled"); });
   assert.equal(blocked.read(), undefined);
   blocked.save("de");
   assert.equal(blocked.read(), "de");
+
+  const readOnly = translationPreferences(() => ({
+    getItem: () => "de",
+    removeItem() { throw new Error("storage disabled"); },
+  }));
+  assert.equal(readOnly.read(), "de");
+  readOnly.clear();
+  assert.equal(readOnly.read(), undefined);
 });
 
 test("MyMemory lookup is keyless and caches requests by verb and target language", async () => {

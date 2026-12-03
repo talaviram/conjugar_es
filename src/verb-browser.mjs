@@ -2,6 +2,7 @@ import { conjugationParts } from "./conjugation-highlights.mjs";
 import { setupTranslationDialog } from "./translation-dialog.mjs";
 import { etiquetasDeFormas, formasNoPersonales, openVerbDatabase } from "./verb-database.mjs";
 import { normalizeSearch, openVerbSearch } from "./verb-search.mjs";
+import { translationLanguages, translationPreferences } from "./verb-translation.mjs";
 
 const number = new Intl.NumberFormat("es-ES");
 const alphabetical = new Intl.Collator("es", { sensitivity: "variant" });
@@ -33,7 +34,6 @@ const regularityLabels = { regular: "Regular", irregular: "Irregular", mixed: "R
 
 const catalogView = document.getElementById("catalogo");
 const detailView = document.getElementById("detalle");
-const catalogTitle = document.getElementById("titulo-catalogo");
 const searchForm = document.getElementById("busqueda");
 const input = document.getElementById("consulta");
 const clear = document.getElementById("borrar");
@@ -53,9 +53,73 @@ const paging = document.getElementById("paginacion");
 const previous = document.getElementById("anterior");
 const next = document.getElementById("siguiente");
 const pageDescription = document.getElementById("pagina");
-const footer = document.getElementById("fuente");
+const settings = document.getElementById("ajustes");
+const settingsButton = document.getElementById("abrir-ajustes");
+const settingsTabs = [...settings.querySelectorAll("[role=tab]")];
+const defaultLanguage = document.getElementById("idioma-predeterminado");
+const sources = document.getElementById("fuentes");
+const preferences = translationPreferences();
 const translationDialog = document.getElementById("traduccion");
-const openTranslation = setupTranslationDialog(translationDialog);
+const openTranslation = setupTranslationDialog(translationDialog, preferences);
+
+for (const [code, label] of Object.entries(translationLanguages)) {
+  defaultLanguage.add(new Option(label, code));
+}
+
+function selectSettingsTab(selectedTab) {
+  for (const tab of settingsTabs) {
+    const active = tab === selectedTab;
+    tab.setAttribute("aria-selected", active);
+    tab.tabIndex = active ? 0 : -1;
+    document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+  }
+}
+
+for (const [index, tab] of settingsTabs.entries()) {
+  tab.addEventListener("click", () => selectSettingsTab(tab));
+  tab.addEventListener("keydown", (event) => {
+    let target;
+    switch (event.key) {
+      case "ArrowLeft": target = settingsTabs.at(index - 1); break;
+      case "ArrowRight": target = settingsTabs[(index + 1) % settingsTabs.length]; break;
+      case "Home": target = settingsTabs[0]; break;
+      case "End": target = settingsTabs.at(-1); break;
+      default: return;
+    }
+    event.preventDefault();
+    selectSettingsTab(target);
+    target.focus();
+  });
+}
+
+settingsButton.addEventListener("click", () => {
+  defaultLanguage.value = preferences.read() ?? "";
+  selectSettingsTab(settingsTabs[0]);
+  settings.showModal();
+});
+defaultLanguage.addEventListener("change", () => {
+  if (defaultLanguage.value) preferences.save(defaultLanguage.value);
+  else preferences.clear();
+});
+
+for (const option of settings.querySelectorAll(".person-options input")) {
+  const key = `conjugar.showPerson.${option.value}`;
+  const hideClass = `hide-${option.value}`;
+  try {
+    option.checked = localStorage.getItem(key) !== "false";
+  } catch {
+    // The checked markup provides the default when storage is unavailable.
+  }
+  detailView.classList.toggle(hideClass, !option.checked);
+  option.addEventListener("change", () => {
+    detailView.classList.toggle(hideClass, !option.checked);
+    try {
+      localStorage.setItem(key, String(option.checked));
+    } catch {
+      // The current page still applies the choice when storage is blocked.
+    }
+  });
+}
 
 let database;
 let catalog;
@@ -120,10 +184,10 @@ function navigate(url) {
   showRoute(true);
 }
 
-function focusHeading(heading, focus) {
+function focusPage(element, focus) {
   if (!focus) return;
-  heading.tabIndex = -1;
-  heading.focus({ preventScroll: true });
+  element.tabIndex = -1;
+  element.focus({ preventScroll: true });
 }
 
 function positionPronominalHelp() {
@@ -198,8 +262,9 @@ function detailTable(label, headings, dataRows, query, caption = false) {
   }
 
   const body = table.createTBody();
-  for (const [name, columns] of dataRows) {
+  for (const [name, columns, person] of dataRows) {
     const row = body.insertRow();
+    if (person) row.dataset.person = person;
     row.append(rowHeader(name));
     for (const answers of columns) showAnswers(row.insertCell(), answers, query);
   }
@@ -211,7 +276,7 @@ async function conjugationTables(verb, group, title, forms, query) {
   const label = title ? `${group.title} · ${title}` : group.title;
   const people = group.people ?? personRows;
   const dataRows = await Promise.all(people.map(async ([person, name]) => [
-    name, await Promise.all(forms.map((tense) => conjugationAnswers(verb, tense, person))),
+    name, await Promise.all(forms.map((tense) => conjugationAnswers(verb, tense, person))), person,
   ]));
   const names = forms.map((form) => etiquetasDeFormas[form]);
   const wide = detailTable(label, ["Persona", ...names], dataRows, query);
@@ -219,7 +284,7 @@ async function conjugationTables(verb, group, title, forms, query) {
 
   const cards = node("div", undefined, "conjugation-cards");
   for (const [index, name] of names.entries()) {
-    const tenseRows = dataRows.map(([person, columns]) => [person, [columns[index]]]);
+    const tenseRows = dataRows.map(([name, columns, person]) => [name, [columns[index]], person]);
     cards.append(detailTable(name, null, tenseRows, query, true));
   }
   const layout = document.createDocumentFragment();
@@ -262,7 +327,7 @@ async function showDetail(current, version, focus) {
   titleRow.append(title);
   detailView.replaceChildren(back, titleRow);
   document.title = entry ? `${entry.selected} · Conjugar` : "Verbo no encontrado · Conjugar";
-  focusHeading(title, focus);
+  focusPage(title, focus);
   if (!entry) return;
 
   const meta = node("div", undefined, "detail-meta");
@@ -330,7 +395,7 @@ async function showCatalog(current, version, focus) {
   sortControl.value = current.sort;
   sortControl.disabled = false;
   document.title = "Conjugar · Verbos del español";
-  focusHeading(catalogTitle, focus);
+  focusPage(catalogView, focus);
   if (searchRequest?.query !== current.query) {
     searchRequest = { query: current.query, promise: catalog.search(current.query) };
     status.textContent = "Buscando verbos…";
@@ -453,14 +518,17 @@ if (supportsHelpPopover) {
 try {
   database = await openVerbDatabase(new URL("../verbs/manifest.json", import.meta.url));
   catalog = await openVerbSearch(database);
-  footer.append("Datos de ", link(database.source.authors, database.source.url), " · Base de Molino de Ideas · ",
-    link(database.source.license, database.source.licenseUrl));
-  if (database.frequencySource) {
-    const source = database.frequencySource;
-    footer.append(" · Frecuencias de la RAE ", link(`(CORPES XXI ${source.version})`, source.url), " · ",
-      link(source.license, source.licenseFile));
+  const { source, frequencySource } = database;
+  const conjugations = node("li");
+  conjugations.append(link(source.title, source.url), ` de ${source.authors}, a partir de la base del conjugador del Molino de Ideas. `,
+    link(source.license, source.licenseUrl), ". Datos adaptados para este catálogo.");
+  sources.append(conjugations);
+  if (frequencySource) {
+    const frequency = node("li");
+    frequency.append("Frecuencias de la Real Academia Española ", link(`(CORPES XXI ${frequencySource.version})`, frequencySource.url), ". ",
+      link(frequencySource.license, frequencySource.licenseFile), `. ${frequencySource.changes}`);
+    sources.append(frequency);
   }
-  footer.hidden = false;
   showRoute();
 } catch (error) {
   status.textContent = "No se pudo cargar el catálogo. Vuelve a cargar la página para intentarlo de nuevo.";

@@ -20,7 +20,7 @@ export function translationPreferences(storage = () => globalThis.localStorage) 
   let temporary;
   return {
     read() {
-      if (temporary) return temporary;
+      if (temporary !== undefined) return temporary ?? undefined;
       try {
         const saved = storage().getItem(preferenceKey);
         return Object.hasOwn(translationLanguages, saved) ? saved : undefined;
@@ -36,6 +36,14 @@ export function translationPreferences(storage = () => globalThis.localStorage) 
       } catch {
         // The current page can remember a selection when persistent storage is blocked.
         temporary = language;
+      }
+    },
+    clear() {
+      try {
+        storage().removeItem(preferenceKey);
+        temporary = undefined;
+      } catch {
+        temporary = null;
       }
     },
   };
