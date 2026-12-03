@@ -8,7 +8,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { conjugationParts } from "../src/conjugation-highlights.mjs";
-import { etiquetasDeFormas, gradeAnswer, openVerbDatabase } from "../src/verb-database.mjs";
+import { etiquetasDeFormas, formasNoPersonales, gradeAnswer, openVerbDatabase } from "../src/verb-database.mjs";
+import { createQuiz, QuizPoolError, quizPools, quizPresets, quizSizes } from "../src/verb-quiz.mjs";
 import { openVerbSearch } from "../src/verb-search.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -58,6 +59,82 @@ test("the offline build is reproducible and every catalog file matches its hash"
   assert.equal(database.verbCount, count);
   assert.equal(database.source.license, "CC BY 4.0");
   assert.deepEqual(manifest.sourceLemmasWithoutForms, ["caler", "eser", "far", "fer", "her", "jar"]);
+});
+
+test("quiz presets are cumulative and rounds respect their frequency pool and irregular quota", async () => {
+  assert.deepEqual(Object.keys(quizPresets), ["A1", "A2", "B1", "B2.1", "B2.2"]);
+  assert.deepEqual(quizSizes, [10, 20, 30]);
+  assert.deepEqual(quizPools, [50, 100, 200, "all"]);
+  let earlier = [];
+  for (const forms of Object.values(quizPresets)) {
+    assert.ok(forms.length > earlier.length && earlier.every((form) => forms.includes(form)));
+    assert.equal(new Set(forms).size, forms.length);
+    earlier = forms;
+  }
+
+  const catalog = await openVerbSearch(database, fileFetch);
+  const ranked = await catalog.search("", { sort: "frequency" });
+  const cases = [
+    [10, "A1", 50, 25, 3], [20, "B1", 100, 0, 0],
+    [30, "B2.1", 200, 100, 30], [30, "B2.2", "all", 50, 15],
+  ];
+  for (const [count, level, pool, irregularPercent, irregularCount] of cases) {
+    const round = await createQuiz(database, catalog, {
+      count, level, pool, irregularPercent, people: ["tú", "él", "ellos"], random: () => 0.4,
+    });
+    assert.equal(round.length, count);
+    assert.equal(new Set(round.map(({ verb }) => verb)).size, count);
+    assert.equal(round.filter(({ verb }) => catalog.getVerb(verb).regularity !== "regular").length, irregularCount);
+    const eligible = new Set((pool === "all" ? catalog.entries : ranked.slice(0, pool)).map(({ name }) => name));
+    for (const { verb, form, person, answers } of round) {
+      assert.ok(eligible.has(verb) && quizPresets[level].includes(form));
+      assert.ok([null, "tú", "él", "ellos", "usted", "ustedes"].includes(person));
+      assert.deepEqual(answers, await database.forms(verb, form, person));
+    }
+    if (pool === "all") {
+      const top200 = new Set(ranked.slice(0, 200).map(({ name }) => name));
+      assert.ok(round.some(({ verb }) => !top200.has(verb)));
+    }
+  }
+
+  const mixedPool = {
+    entries: [...ranked.filter(({ regularity }) => regularity === "irregular").slice(0, 9), catalog.getVerb("apostar")],
+  };
+  const mixedRound = await createQuiz(database, mixedPool, { count: 10, irregularPercent: 100 });
+  assert.ok(mixedRound.some(({ verb }) => verb === "apostar"));
+});
+
+test("every editable form can fill a 30-verb quiz and invalid or infeasible options are rejected", async () => {
+  const catalog = await openVerbSearch(database, fileFetch);
+  for (const form of Object.keys(etiquetasDeFormas)) {
+    const round = await createQuiz(database, catalog, {
+      count: 30, pool: 200, forms: [form], people: ["ellos"], random: () => 0.4,
+    });
+    assert.equal(round.length, 30, form);
+    assert.equal(new Set(round.map(({ verb }) => verb)).size, 30, form);
+    for (const question of round) {
+      assert.equal(question.form, form);
+      assert.ok(question.answers.length > 0);
+      if (form.startsWith("imperativo_")) assert.equal(question.person, "ustedes");
+      if (formasNoPersonales.includes(form)) assert.equal(question.person, null);
+      if (form === "infinitivo") {
+        assert.ok(!question.answers.includes(question.cue));
+        assert.ok((await database.forms(question.verb, "gerundio")).includes(question.cue));
+      }
+    }
+  }
+
+  for (const options of [{ forms: [] }, { pool: 75 }, { irregularPercent: -1 }, { irregularPercent: 101 }, { count: 15 }]) {
+    await assert.rejects(createQuiz(database, catalog, { count: 10, ...options }), /Invalid quiz options/u);
+  }
+  await assert.rejects(createQuiz(database, catalog, { count: 30, pool: 50, irregularPercent: 100 }), (error) => {
+    assert.ok(error instanceof QuizPoolError);
+    assert.deepEqual([error.kind, error.required, error.available], ["irregular", 30, 28]);
+    return true;
+  });
+  await assert.rejects(createQuiz(database, catalog, {
+    count: 10, pool: 50, forms: ["imperativo_negativo"], people: ["yo"],
+  }), /have the selected forms/u);
 });
 
 test("simple forms cover irregulars, spelling changes, mood, and regional persons", async () => {

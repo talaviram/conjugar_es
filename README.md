@@ -62,6 +62,25 @@ The extracted verb counts and the build’s catalog frequency file are distribut
 
 `await database.verbFrequencies()` returns counts keyed by the catalog’s base infinitive. An absent key means the corpus has no measured count for that entry. `search("", { sort: "frequency" })` on an instance from `openVerbSearch(database)` lists measured verbs in descending order, breaks ties alphabetically, and places unmeasured verbs last. For a nonempty query, frequency sorts matches of equal relevance.
 
+## Quiz API
+
+```js
+import { createQuiz } from "./src/verb-quiz.mjs";
+import { openVerbSearch } from "./src/verb-search.mjs";
+
+const catalog = await openVerbSearch(database);
+const questions = await createQuiz(database, catalog, {
+  count: 20,
+  level: "A2",
+  pool: 100,
+  irregularPercent: 35,
+});
+```
+
+The quiz generates one question per distinct verb and returns all accepted answers for each question. `count` accepts 10, 20, or 30. Use `pool` to draw from the top 50, 100, or 200 verbs by CORPES rank, or pass `"all"` for the whole catalog. `irregularPercent` ranges from 0 to 100 and rounds to the nearest whole verb. Mixed regular and irregular paradigms count toward the irregular quota. An infeasible combination raises a `RangeError`. The defaults are A1, the whole catalog, and 50% irregular verbs.
+
+The cumulative presets cover A1, A2, B1, B2.1, and B2.2. The two B2 presets split the B2 material for this app. Supply `forms` to use a custom selection from `etiquetasDeFormas` and `people` to limit the pronouns. [Instituto Cervantes A1–A2 grammar inventory](https://cvc.cervantes.es/ensenanza/biblioteca_ele/plan_curricular/niveles/02_gramatica_inventario_a1-a2.htm) · [B1–B2 grammar inventory](https://cvc.cervantes.es/ensenanza/biblioteca_ele/plan_curricular/niveles/02_gramatica_inventario_b1-b2.htm)
+
 ## Reference tests
 
 `npm test` builds the database in a temporary directory, verifies reproducibility and catalog integrity, and runs lookup and answer-grading tests. The same command checks our answers against a sample of entries in the RAE and ASALE dictionaries. [The test cases](tests/fixtures/rae-forms.json) record the tense, person, accepted spellings, and source URL for each example. The suite compares complete answer sets for those cells so it catches extra answers as well as missing variants. The tests run offline. [Diccionario de la lengua española](https://dle.rae.es/) · [Diccionario panhispánico de dudas](https://www.rae.es/dpd/)
