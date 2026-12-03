@@ -233,11 +233,43 @@ def write_search_index(output, verbs, mixed_senses):
     }
 
 
-def build(output):
-    source = json.loads((SOURCES / "wordkers.json").read_text(encoding="utf-8"))
+def read_source(name):
+    source = json.loads((SOURCES / name).read_text(encoding="utf-8"))
     for filename, expected in source["files"].items():
-        if sha256((SOURCES / filename).read_bytes()) != expected:
+        path = SOURCES / filename
+        data = path.read_text(encoding="utf-8").encode("utf-8") if path.suffix == ".txt" else path.read_bytes()
+        if sha256(data) != expected:
             raise ValueError(f"Checksum mismatch: {filename}")
+    return source
+
+
+def write_frequencies(output, verbs):
+    source = read_source("corpes.json")
+    with gzip.open(SOURCES / "corpes-verbs.json.gz", "rt", encoding="utf-8") as stream:
+        corpus_counts = json.load(stream)
+
+    counts = {}
+    for lemma, entry in verbs.items():
+        count = corpus_counts.get(lemma, 0)
+        if entry["pronominal"] != "none":
+            count += corpus_counts.get(lemma + "se", 0)
+        if count:
+            counts[lemma] = count
+
+    license_file = f"corpes-{source['version']}-license.txt"
+    license_text = (SOURCES / "corpes-license.txt").read_text(encoding="utf-8")
+    write_atomic(output / license_file, license_text.encode("utf-8"))
+    return {
+        "source": source,
+        "licenseFile": license_file,
+        "counts": write_versioned(output, "frecuencias-corpes", counts),
+        "verbCount": len(counts),
+        "changes": "Se seleccionan los lemas verbales del catálogo y se suman los recuentos de las variantes pronominales a su verbo.",
+    }
+
+
+def build(output):
+    source = read_source("wordkers.json")
 
     verbs, without_forms, mixed_senses = read_verbs()
     editorial = json.loads((ROOT / "data/editorial.json").read_text(encoding="utf-8"))
@@ -256,6 +288,7 @@ def build(output):
         "sourceLemmasWithoutForms": without_forms,
         "shards": {letter: write_versioned(output, letter, bucket) for letter, bucket in buckets.items()},
         "search": write_search_index(output, verbs, mixed_senses),
+        "frequency": write_frequencies(output, verbs),
     }
     manifest["dataVersion"] = sha256(json_bytes(manifest))[:16]
     write_atomic(output / "manifest.json", json_bytes(manifest))

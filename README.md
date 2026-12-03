@@ -54,6 +54,14 @@ Each verb page shows the classification derived from the catalog’s corrected c
 
 Coverage of regional variants and rare usages follows the source and the documented corrections. Where two senses share an infinitive, the database accepts alternatives at the spelling level. A quiz targeting a specific sense would need sense-specific prompts and answer data.
 
+## Verb frequency
+
+The frequency data comes from the full lemma list of *Corpus del Español del Siglo XXI (CORPES XXI)*, version 1.5, Real Academia Española, June 2026. The build uses the rows tagged `V` and adds counts for an attested `-se` lemma when the catalog treats it as a variant of the same verb. The corpus has measurements for 9,050 catalog verbs. [CORPES XXI](https://www.rae.es/banco-de-datos/corpes-xxi) · [Official lemma archive](https://www.rae.es/corpes/assets/rae/files/corpes/corpes_lemas.zip)
+
+The extracted verb counts and the build’s catalog frequency file are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The generated manifest identifies the source, describes the adaptation, and links to the license copied from the RAE archive. A build runs offline from the checked-in extract. To regenerate it, download the official archive and run `python3 scripts/import_corpes.py /path/to/corpes_lemas.zip`. The importer checks the archive against the pinned SHA-256.
+
+`await database.verbFrequencies()` returns counts keyed by the catalog’s base infinitive. An absent key means the corpus has no measured count for that entry. `search("", { sort: "frequency" })` on an instance from `openVerbSearch(database)` lists measured verbs in descending order, breaks ties alphabetically, and places unmeasured verbs last. For a nonempty query, frequency sorts matches of equal relevance.
+
 ## Reference tests
 
 `npm test` builds the database in a temporary directory, verifies reproducibility and catalog integrity, and runs lookup and answer-grading tests. The same command checks our answers against a sample of entries in the RAE and ASALE dictionaries. [The test cases](tests/fixtures/rae-forms.json) record the tense, person, accepted spellings, and source URL for each example. The suite compares complete answer sets for those cells so it catches extra answers as well as missing variants. The tests run offline. [Diccionario de la lengua española](https://dle.rae.es/) · [Diccionario panhispánico de dudas](https://www.rae.es/dpd/)

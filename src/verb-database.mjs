@@ -108,6 +108,18 @@ export async function openVerbDatabase(manifestUrl, fetchImpl = globalThis.fetch
     throw new Error("Unsupported verb database schema");
   }
   const shards = new Map();
+  const frequency = manifest.frequency;
+  let frequencyRequest;
+
+  async function verbFrequencies() {
+    if (!frequency) return Object.freeze({});
+
+    frequencyRequest ??= fetchJSON(fetchImpl, new URL(frequency.counts, url)).then(Object.freeze).catch((error) => {
+      frequencyRequest = undefined;
+      throw error;
+    });
+    return frequencyRequest;
+  }
 
   async function find(lemma) {
     const letter = lemma[0];
@@ -206,6 +218,13 @@ export async function openVerbDatabase(manifestUrl, fetchImpl = globalThis.fetch
     dataVersion: manifest.dataVersion,
     verbCount: manifest.verbCount,
     source: manifest.source,
+    frequencySource: frequency && {
+      ...frequency.source,
+      verbCount: frequency.verbCount,
+      changes: frequency.changes,
+      licenseFile: new URL(frequency.licenseFile, url),
+    },
+    verbFrequencies,
     searchFiles: manifest.search && {
       catalog: new URL(manifest.search.catalog, url),
       forms: Object.fromEntries(Object.entries(manifest.search.forms).map(([prefix, filename]) => [prefix, new URL(filename, url)])),

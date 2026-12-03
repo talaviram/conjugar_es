@@ -4,6 +4,7 @@ import { etiquetasDeFormas, formasNoPersonales, openVerbDatabase } from "./verb-
 import { normalizeSearch, openVerbSearch } from "./verb-search.mjs";
 
 const number = new Intl.NumberFormat("es-ES");
+const alphabetical = new Intl.Collator("es", { sensitivity: "variant" });
 const pageSize = 25;
 const personRows = [
   ["yo", "yo"], ["tú", "tú"], ["vos", "vos"], ["él", "él / ella / usted"],
@@ -37,8 +38,12 @@ const searchForm = document.getElementById("busqueda");
 const input = document.getElementById("consulta");
 const clear = document.getElementById("borrar");
 const status = document.getElementById("resultado");
+const sortControl = document.getElementById("orden");
+const rankingOption = sortControl.querySelector("[value=ranking]");
 const panel = document.getElementById("tabla-catalogo");
-const matchesHeading = panel.querySelector("th:nth-child(2)");
+const nameHeading = document.getElementById("columna-verbo");
+const matchesHeading = document.getElementById("columna-coincidencia");
+const rankHeading = document.getElementById("columna-ranking");
 const pronominalHelp = document.getElementById("ayuda-pronominal");
 const pronominalHelpButton = document.getElementById("abrir-ayuda-pronominal");
 const supportsHelpPopover = typeof pronominalHelp.hidePopover === "function";
@@ -55,6 +60,7 @@ const openTranslation = setupTranslationDialog(translationDialog);
 let database;
 let catalog;
 let searchRequest;
+let rankingRequest;
 let timer;
 let revision = 0;
 let page = 1;
@@ -87,9 +93,10 @@ function translationButton(verb) {
   return button;
 }
 
-function address(query, pageNumber, verb) {
+function address({ query, pageNumber = 1, verb, sort }) {
   const url = new URL(location.pathname, location.href);
   if (query.trim()) url.searchParams.set("q", query);
+  if (sort !== "ranking") url.searchParams.set("orden", sort);
   if (pageNumber > 1) url.searchParams.set("pagina", pageNumber);
   if (verb) url.searchParams.set("verbo", verb);
   return url;
@@ -98,10 +105,12 @@ function address(query, pageNumber, verb) {
 function route() {
   const params = new URLSearchParams(location.search);
   const requestedPage = Number(params.get("pagina"));
+  const sort = params.get("orden");
   return {
     query: (params.get("q") ?? "").slice(0, 60),
     pageNumber: Number.isSafeInteger(requestedPage) && requestedPage > 0 ? requestedPage : 1,
     verb: params.get("verbo"),
+    sort: sort === "az" || sort === "za" ? sort : "ranking",
   };
 }
 
@@ -245,7 +254,7 @@ async function renderGroup(verb, group, query) {
 
 async function showDetail(current, version, focus) {
   const entry = catalog.getVerb(current.verb);
-  const back = link("Volver a los verbos", address(current.query, current.pageNumber), "back", true);
+  const back = link("Volver a los verbos", address({ ...current, verb: null }), "back", true);
   const title = node("h1", entry?.selected ?? "Verbo no encontrado");
   title.id = "titulo-verbo";
   const titleRow = node("div", undefined, "verb-title");
@@ -264,7 +273,7 @@ async function showDetail(current, version, focus) {
   const alternate = entry.choices.find((choice) => choice !== entry.selected);
   if (alternate) {
     const text = alternate === entry.lemma ? "Ver forma no pronominal" : "Ver forma pronominal";
-    meta.append(link(text, address(current.query, current.pageNumber, alternate), undefined, true));
+    meta.append(link(text, address({ ...current, verb: alternate }), undefined, true));
   }
   const menu = node("nav", undefined, "detail-menu");
   menu.setAttribute("aria-label", "Secciones de conjugación");
@@ -288,9 +297,38 @@ async function showDetail(current, version, focus) {
   }
 }
 
+function frequencyRanks() {
+  rankingRequest ??= Promise.all([database.verbFrequencies(), catalog.search("", { sort: "frequency" })])
+    .then(([counts, entries]) => {
+      const ranks = new Map();
+      for (const { lemma } of entries) {
+        if (Object.hasOwn(counts, lemma)) ranks.set(lemma, ranks.size + 1);
+      }
+      return ranks;
+    }).catch((error) => {
+      rankingRequest = undefined;
+      console.error(error);
+      return new Map();
+    });
+  return rankingRequest;
+}
+
+function sortEntries(entries, sort, ranks) {
+  const direction = sort === "za" ? -1 : 1;
+  const unranked = ranks.size + 1;
+  return [...entries].sort((first, second) => {
+    const rankDifference = sort === "ranking"
+      ? (ranks.get(first.lemma) ?? unranked) - (ranks.get(second.lemma) ?? unranked)
+      : 0;
+    return rankDifference || direction * alphabetical.compare(first.verb ?? first.name, second.verb ?? second.name);
+  });
+}
+
 async function showCatalog(current, version, focus) {
   input.value = current.query;
   clear.hidden = input.value.length === 0;
+  sortControl.value = current.sort;
+  sortControl.disabled = false;
   document.title = "Conjugar · Verbos del español";
   focusHeading(catalogTitle, focus);
   if (searchRequest?.query !== current.query) {
@@ -298,24 +336,49 @@ async function showCatalog(current, version, focus) {
     status.textContent = "Buscando verbos…";
   }
   try {
-    const entries = await searchRequest.promise;
+    const [matches, ranks] = await Promise.all([searchRequest.promise, frequencyRanks()]);
     if (version !== revision) return;
+    rankingOption.disabled = ranks.size === 0;
+    const sort = rankingOption.disabled && current.sort === "ranking" ? "az" : current.sort;
+    sortControl.value = sort;
+    const entries = sortEntries(matches, sort, ranks);
     const count = entries.length;
     const pages = Math.ceil(count / pageSize);
     page = Math.max(1, Math.min(current.pageNumber, pages));
     const showMatches = entries.some((entry) => entry.form);
     const query = normalizeSearch(current.query);
     matchesHeading.hidden = !showMatches;
+    nameHeading.removeAttribute("aria-sort");
+    rankHeading.removeAttribute("aria-sort");
+    if (sort === "ranking") rankHeading.setAttribute("aria-sort", "ascending");
+    else nameHeading.setAttribute("aria-sort", sort === "za" ? "descending" : "ascending");
     const body = document.createDocumentFragment();
     for (const entry of entries.slice((page - 1) * pageSize, page * pageSize)) {
       const row = node("tr");
       const name = row.insertCell();
       const verb = entry.verb ?? entry.name;
       const actions = node("div", undefined, "verb-cell");
-      actions.append(translationButton(verb), link(verb, address(current.query, page, verb), undefined, true));
+      actions.append(translationButton(verb), link(verb, address({ ...current, pageNumber: page, verb, sort }), undefined, true));
       name.append(actions);
-      if (showMatches) showAnswers(row.insertCell(), entry.form ? [{ text: entry.form }] : [], query);
-      row.insertCell().textContent = usageLabels[entry.pronominal];
+      if (showMatches) {
+        const answers = entry.form ? [{ text: entry.form }] : [];
+        const mainMatch = row.insertCell();
+        mainMatch.className = "match-column";
+        showAnswers(mainMatch, answers, query);
+        if (answers.length) {
+          const compactMatch = node("div", undefined, "compact-match");
+          showAnswers(compactMatch, answers, query);
+          name.append(compactMatch);
+        }
+      }
+      const usage = row.insertCell();
+      usage.className = "usage-column";
+      usage.textContent = usageLabels[entry.pronominal];
+      const rank = ranks.get(entry.lemma);
+      const rankCell = row.insertCell();
+      rankCell.className = "rank-column";
+      rankCell.textContent = rank ? number.format(rank) : "—";
+      if (!rank) rankCell.title = rankingOption.disabled ? "Ranking no disponible" : "Sin datos en CORPES XXI";
       body.append(row);
     }
     rows.replaceChildren(body);
@@ -348,7 +411,7 @@ function showRoute(focus = false) {
 }
 
 function queueSearch(delay) {
-  history.replaceState(null, "", address(input.value, 1));
+  history.replaceState(null, "", address({ ...route(), query: input.value, pageNumber: 1 }));
   clear.hidden = input.value.length === 0;
   ++revision;
   clearTimeout(timer);
@@ -368,8 +431,12 @@ clear.addEventListener("click", () => {
   input.focus();
   queueSearch(0);
 });
-previous.addEventListener("click", () => navigate(address(route().query, page - 1)));
-next.addEventListener("click", () => navigate(address(route().query, page + 1)));
+sortControl.addEventListener("change", () => {
+  history.pushState(null, "", address({ ...route(), pageNumber: 1, sort: sortControl.value }));
+  showRoute();
+});
+previous.addEventListener("click", () => navigate(address({ ...route(), pageNumber: page - 1 })));
+next.addEventListener("click", () => navigate(address({ ...route(), pageNumber: page + 1 })));
 document.addEventListener("click", (event) => {
   const anchor = event.target.closest("a[data-route]");
   if (!anchor || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
@@ -388,6 +455,11 @@ try {
   catalog = await openVerbSearch(database);
   footer.append("Datos de ", link(database.source.authors, database.source.url), " · Base de Molino de Ideas · ",
     link(database.source.license, database.source.licenseUrl));
+  if (database.frequencySource) {
+    const source = database.frequencySource;
+    footer.append(" · Frecuencias de la RAE ", link(`(CORPES XXI ${source.version})`, source.url), " · ",
+      link(source.license, source.licenseFile));
+  }
   footer.hidden = false;
   showRoute();
 } catch (error) {

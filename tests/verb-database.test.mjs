@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test } from "node:test";
+import { gunzipSync } from "node:zlib";
 import { conjugationParts } from "../src/conjugation-highlights.mjs";
 import { etiquetasDeFormas, gradeAnswer, openVerbDatabase } from "../src/verb-database.mjs";
 import { openVerbSearch } from "../src/verb-search.mjs";
@@ -224,6 +225,63 @@ test("the browser covers the catalog and searches infinitives and conjugated for
     assert.ok((await search.search(query)).some((match) => match.verb === verb && match.form === form), query);
   }
   assert.deepEqual(await search.search("sin coincidencias posibles"), []);
+});
+
+test("the CORPES XXI 1.5 counts preserve the official verb rows and license", async () => {
+  const manifest = JSON.parse(await readFile(manifestUrl, "utf8"));
+  const source = database.frequencySource;
+  assert.equal(source.authors, "Real Academia Española");
+  assert.equal(source.version, "1.5");
+  assert.equal(source.license, "CC BY-SA 4.0");
+  assert.equal(source.verbCount, 9050);
+  assert.match(await readFile(source.licenseFile, "utf8"), /CC BY-SA 4\.0/u);
+
+  const bytes = await readFile(new URL(manifest.frequency.counts, manifestUrl));
+  const hash = createHash("sha256").update(bytes).digest("hex");
+  assert.equal(manifest.frequency.counts, `frecuencias-corpes.${hash.slice(0, 16)}.json`);
+
+  const corpus = JSON.parse(gunzipSync(await readFile(join(root, "data/sources/corpes-verbs.json.gz"))));
+  assert.equal(Object.keys(corpus).length, 14077);
+  assert.equal(Object.values(corpus).reduce((sum, count) => sum + count, 0), 67493311);
+  assert.equal(corpus.levantar, 92679); // The archive also has a row for levantar under class F.
+  assert.equal(corpus.trabajo, undefined); // CORPES treats this lemma as a noun.
+
+  const counts = await database.verbFrequencies();
+  assert.equal(Object.keys(counts).length, source.verbCount);
+  assert.equal(counts.ser, 7661318);
+  assert.equal(counts.estar, 2167050);
+  assert.equal(counts.tener, 2077360);
+  assert.equal(counts.hablar, 340746);
+  assert.equal(counts["oír"], 79784);
+  assert.equal(counts.arrepentir, 8541); // The archive records this verb under arrepentirse.
+  assert.equal(counts.resentir, 1 + 2669); // The archive records both lemmas.
+  assert.equal(counts.ababillar, undefined);
+
+  const catalog = await openVerbSearch(database, fileFetch);
+  for (const { lemma, pronominal } of catalog.entries) {
+    const expected = (corpus[lemma] ?? 0) + (pronominal === "none" ? 0 : (corpus[`${lemma}se`] ?? 0));
+    assert.equal(counts[lemma], expected || undefined, lemma);
+  }
+});
+
+test("frequency sorting ranks measured verbs first and respects search relevance", async () => {
+  const catalog = await openVerbSearch(database, fileFetch);
+  const counts = await database.verbFrequencies();
+  const options = { sort: "frequency" };
+  const sorted = await catalog.search("", options);
+  assert.equal(sorted.length, database.verbCount);
+  assert.deepEqual(sorted.slice(0, 5).map(({ lemma }) => lemma), ["ser", "estar", "tener", "ir", "hacer"]);
+
+  const alphabetical = new Intl.Collator("es", { sensitivity: "variant" });
+  for (let index = 1; index < sorted.length; index += 1) {
+    const [before, after] = [sorted[index - 1], sorted[index]];
+    const difference = (counts[before.lemma] ?? 0) - (counts[after.lemma] ?? 0);
+    assert.ok(difference > 0 || (difference === 0 && alphabetical.compare(before.name, after.name) <= 0));
+  }
+
+  const matches = (await catalog.search("fuimos", options)).filter(({ form }) => form);
+  assert.deepEqual(matches.map(({ lemma }) => lemma), ["ser", "ir", "fuir"]);
+  assert.equal((await catalog.search("estar", options))[0].lemma, "estar");
 });
 
 test("the verb catalog classifies each conjugation and preserves mixed patterns", async () => {

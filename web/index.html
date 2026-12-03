@@ -26,19 +26,30 @@
             <button type="button" class="quiet" id="borrar" hidden>Borrar</button>
           </div>
         </form>
-        <p id="resultado" class="result-status" role="status">Cargando verbos…</p>
+        <div class="catalog-toolbar">
+          <p id="resultado" class="result-status" role="status">Cargando verbos…</p>
+          <div class="catalog-sort">
+            <label for="orden">Ordenar</label>
+            <select id="orden" disabled>
+              <option value="az">A–Z</option>
+              <option value="za">Z–A</option>
+              <option value="ranking" selected>Ranking</option>
+            </select>
+          </div>
+        </div>
         <div class="panel" id="tabla-catalogo" hidden>
           <table class="catalog-table" aria-label="Lista de verbos">
             <thead>
               <tr>
-                <th scope="col">Verbo</th>
-                <th scope="col">Coincidencia</th>
-                <th scope="col" aria-labelledby="uso-pronominal">
+                <th scope="col" id="columna-verbo">Verbo</th>
+                <th scope="col" id="columna-coincidencia" class="match-column">Coincidencia</th>
+                <th scope="col" class="usage-column" aria-labelledby="uso-pronominal">
                   <span class="column-help">
                     <span id="uso-pronominal">Uso pronominal</span>
                     <button id="abrir-ayuda-pronominal" class="icon-button help-trigger" type="button" popovertarget="ayuda-pronominal" aria-label="Qué significa uso pronominal">?</button>
                   </span>
                 </th>
+                <th scope="col" id="columna-ranking" class="rank-column" title="Ranking de frecuencia en CORPES XXI">Ranking</th>
               </tr>
             </thead>
             <tbody id="verbos"></tbody>

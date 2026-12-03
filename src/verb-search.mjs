@@ -107,10 +107,14 @@ export async function openVerbSearch(database, fetchImpl = globalThis.fetch) {
     return accentMatch;
   }
 
-  async function search(rawQuery) {
+  async function search(rawQuery, { sort = "relevance" } = {}) {
     const spelling = normalizedText(rawQuery.slice(0, 60));
     const query = normalizeSearch(spelling);
-    if (!query) return entries;
+    const frequency = sort === "frequency" ? await database.verbFrequencies() : null;
+    const compareMatches = frequency
+      ? (first, second) => (frequency[second.lemma] ?? 0) - (frequency[first.lemma] ?? 0) || sortNames(first, second)
+      : sortNames;
+    if (!query) return frequency ? [...entries].sort(compareMatches) : entries;
 
     const ranked = new Map();
     for (const entry of catalog) {
@@ -132,7 +136,7 @@ export async function openVerbSearch(database, fetchImpl = globalThis.fetch) {
       }));
     }
 
-    return [...ranked.values()].sort((first, second) => first.rank - second.rank || sortNames(first, second));
+    return [...ranked.values()].sort((first, second) => first.rank - second.rank || compareMatches(first, second));
   }
 
   return { entries, getVerb, search };

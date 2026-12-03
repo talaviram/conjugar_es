@@ -1,0 +1,16 @@
+{
+  "title": "Corpus del Español del Siglo XXI (CORPES XXI)",
+  "authors": "Real Academia Española",
+  "version": "1.5",
+  "date": "2026-06",
+  "url": "https://www.rae.es/banco-de-datos/corpes-xxi",
+  "downloadUrl": "https://www.rae.es/corpes/assets/rae/files/corpes/corpes_lemas.zip",
+  "archiveSha256": "68eca9615e06eb7372ad61bd60e1d8a8f248018b5601485107a939cfaefa5ddb",
+  "member": "frecuencia_lemas_corpes_1_5.txt",
+  "license": "CC BY-SA 4.0",
+  "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0/",
+  "files": {
+    "corpes-verbs.json.gz": "0053dd8c90481959983f05624a3327bba00e0c58b09888f34b4c8ab7db516521",
+    "corpes-license.txt": "9caab82f6178bda15ed5eb02e27ae4f6af970aab5e0a51dda62574681de0b6be"
+  }
+}
