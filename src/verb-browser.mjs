@@ -28,6 +28,7 @@ const groups = [
   { id: "formas-no-personales", title: "Formas no personales" },
 ];
 const usageLabels = { none: "No pronominal", optional: "También pronominal", required: "Solo pronominal" };
+const regularityLabels = { regular: "Regular", irregular: "Irregular", mixed: "Regular e irregular" };
 
 const catalogView = document.getElementById("catalogo");
 const detailView = document.getElementById("detalle");
@@ -38,6 +39,10 @@ const clear = document.getElementById("borrar");
 const status = document.getElementById("resultado");
 const panel = document.getElementById("tabla-catalogo");
 const matchesHeading = panel.querySelector("th:nth-child(2)");
+const pronominalHelp = document.getElementById("ayuda-pronominal");
+const pronominalHelpButton = document.getElementById("abrir-ayuda-pronominal");
+const supportsHelpPopover = typeof pronominalHelp.hidePopover === "function";
+pronominalHelpButton.hidden = !supportsHelpPopover;
 const rows = document.getElementById("verbos");
 const paging = document.getElementById("paginacion");
 const previous = document.getElementById("anterior");
@@ -110,6 +115,28 @@ function focusHeading(heading, focus) {
   if (!focus) return;
   heading.tabIndex = -1;
   heading.focus({ preventScroll: true });
+}
+
+function positionPronominalHelp() {
+  if (!pronominalHelp.matches(":popover-open")) return;
+  const { top, right, bottom } = pronominalHelpButton.getBoundingClientRect();
+  const { clientWidth, clientHeight } = document.documentElement;
+  if (bottom < 0 || top > clientHeight) {
+    pronominalHelp.hidePopover();
+    return;
+  }
+
+  const inset = 12;
+  const gap = 8;
+  const spaceAbove = top - gap - inset;
+  const spaceBelow = clientHeight - bottom - gap - inset;
+  const naturalHeight = pronominalHelp.scrollHeight + pronominalHelp.offsetHeight - pronominalHelp.clientHeight;
+  const opensAbove = spaceBelow < naturalHeight && spaceAbove > spaceBelow;
+  pronominalHelp.style.maxHeight = `${opensAbove ? spaceAbove : spaceBelow}px`;
+
+  const { offsetWidth, offsetHeight } = pronominalHelp;
+  pronominalHelp.style.left = `${Math.max(inset, Math.min(right - offsetWidth, clientWidth - offsetWidth - inset))}px`;
+  pronominalHelp.style.top = `${opensAbove ? top - offsetHeight - gap : bottom + gap}px`;
 }
 
 function showAnswers(cell, answers, query) {
@@ -230,6 +257,9 @@ async function showDetail(current, version, focus) {
   if (!entry) return;
 
   const meta = node("div", undefined, "detail-meta");
+  if (Object.hasOwn(regularityLabels, entry.regularity)) {
+    meta.append(node("span", regularityLabels[entry.regularity], `regularity-label ${entry.regularity}`));
+  }
   meta.append(node("span", usageLabels[entry.pronominal]));
   const alternate = entry.choices.find((choice) => choice !== entry.selected);
   if (alternate) {
@@ -248,7 +278,7 @@ async function showDetail(current, version, focus) {
     if (version !== revision) return;
     const legend = node("p", undefined, "change-legend");
     legend.append(node("strong", "Terminación", "ending"), " · ",
-      node("span", "Raíz o forma distinta", "changed"), " respecto al modelo regular.");
+      node("span", "Cambio de raíz, grafía o forma", "changed"), " respecto al modelo regular.");
     loading.replaceWith(menu, legend, ...tables);
     if (location.hash) document.getElementById(location.hash.slice(1))?.scrollIntoView();
   } catch (error) {
@@ -307,6 +337,7 @@ async function showCatalog(current, version, focus) {
 function showRoute(focus = false) {
   if (!catalog) return;
   if (translationDialog.open) translationDialog.close();
+  if (supportsHelpPopover && pronominalHelp.matches(":popover-open")) pronominalHelp.hidePopover();
   clearTimeout(timer);
   const version = ++revision;
   const current = route();
@@ -346,6 +377,11 @@ document.addEventListener("click", (event) => {
   navigate(new URL(anchor.href));
 });
 window.addEventListener("popstate", () => showRoute());
+if (supportsHelpPopover) {
+  pronominalHelp.addEventListener("toggle", positionPronominalHelp);
+  window.addEventListener("resize", positionPronominalHelp);
+  window.addEventListener("scroll", positionPronominalHelp, { passive: true });
+}
 
 try {
   database = await openVerbDatabase(new URL("../verbs/manifest.json", import.meta.url));

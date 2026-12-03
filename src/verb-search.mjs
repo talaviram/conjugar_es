@@ -62,10 +62,10 @@ async function loadJSON(url, fetchImpl) {
 export async function openVerbSearch(database, fetchImpl = globalThis.fetch) {
   const files = database.searchFiles;
   if (!files) throw new Error("Verb search index is missing");
-  const catalog = (await loadJSON(files.catalog, fetchImpl)).map(([lemma, pronominal]) => {
+  const catalog = (await loadJSON(files.catalog, fetchImpl)).map(([lemma, pronominal, regularity]) => {
     const name = pronominal === "required" ? `${lemma}se` : lemma;
     const choices = pronominal === "optional" ? [lemma, `${lemma}se`] : [name];
-    return { lemma, name, pronominal, choices, searchTerms: [...new Set([lemma, ...choices].map(normalizeSearch))] };
+    return { lemma, name, pronominal, regularity, choices, searchTerms: [...new Set([lemma, ...choices].map(normalizeSearch))] };
   });
   const sortNames = (first, second) => collator.compare(first.name, second.name);
   const entries = [...catalog].sort(sortNames);

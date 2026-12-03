@@ -50,6 +50,8 @@ The form IDs use Spanish names in both the generated files and the lookup API. U
 
 The build normalizes spellings and tense IDs, retains alternatives from the source, combines metadata rows that share an infinitive, and applies the sourced corrections in [data/editorial.json](data/editorial.json). It imports 15,143 distinct infinitives with complete simple paradigms. Six additional headwords appear only in the source metadata and are listed in the manifest. The browser composes perfect forms with *haber* and supplies negative commands and pronominal forms. [RAE on voseo](https://www.rae.es/dpd/voseo) · [RAE on clitic spelling](https://www.rae.es/diccionario-estudiante/docs/ortografia.pdf#page=16)
 
+Each verb page shows the classification derived from the catalog’s corrected conjugations. The comparison uses *amar*, *temer*, and *partir* as models and allows predictable spelling changes. A shared infinitive can display both patterns when the source includes a regular and an irregular conjugation. [RAE and ASALE on regular verbs](https://www.rae.es/gtg/verbo-regular)
+
 Coverage of regional variants and rare usages follows the source and the documented corrections. Where two senses share an infinitive, the database accepts alternatives at the spelling level. A quiz targeting a specific sense would need sense-specific prompts and answer data.
 
 ## Reference tests

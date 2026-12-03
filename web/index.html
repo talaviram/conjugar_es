@@ -29,7 +29,18 @@
         <p id="resultado" class="result-status" role="status">Cargando verbos…</p>
         <div class="panel" id="tabla-catalogo" hidden>
           <table class="catalog-table" aria-label="Lista de verbos">
-            <thead><tr><th scope="col">Verbo</th><th scope="col">Coincidencia</th><th scope="col">Uso pronominal</th></tr></thead>
+            <thead>
+              <tr>
+                <th scope="col">Verbo</th>
+                <th scope="col">Coincidencia</th>
+                <th scope="col" aria-labelledby="uso-pronominal">
+                  <span class="column-help">
+                    <span id="uso-pronominal">Uso pronominal</span>
+                    <button id="abrir-ayuda-pronominal" class="icon-button help-trigger" type="button" popovertarget="ayuda-pronominal" aria-label="Qué significa uso pronominal">?</button>
+                  </span>
+                </th>
+              </tr>
+            </thead>
             <tbody id="verbos"></tbody>
           </table>
           <nav class="pagination" aria-label="Páginas de resultados" id="paginacion" hidden>
@@ -37,6 +48,21 @@
             <span id="pagina"></span>
             <button id="siguiente" type="button">Siguiente</button>
           </nav>
+        </div>
+        <div id="ayuda-pronominal" class="help-popover" popover="auto" role="region" aria-labelledby="titulo-ayuda-pronominal">
+          <div class="help-header">
+            <h2 id="titulo-ayuda-pronominal">Uso pronominal</h2>
+            <button type="button" class="icon-button close-dialog" popovertarget="ayuda-pronominal" popovertargetaction="hide" aria-label="Cerrar ayuda">×</button>
+          </div>
+          <p>En el uso pronominal, el verbo lleva un pronombre que concuerda con el sujeto. Por ejemplo, <i>me arrepiento</i>, <i>te arrepientes</i> y <i>se arrepiente</i>.</p>
+          <dl>
+            <dt>No pronominal</dt>
+            <dd>El catálogo recoge el verbo sin este tipo de pronombre, como <i>abajar</i>.</dd>
+            <dt>También pronominal</dt>
+            <dd>Admite las dos formas, como <i>levantar</i> y <i>levantarse</i>. El significado puede cambiar.</dd>
+            <dt>Solo pronominal</dt>
+            <dd>El verbo requiere el pronombre, como <i>arrepentirse</i>.</dd>
+          </dl>
         </div>
       </section>
       <section id="detalle" aria-labelledby="titulo-verbo" hidden></section>

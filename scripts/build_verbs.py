@@ -34,6 +34,8 @@ TENSES = {
 }
 NONFINITE = {"infinitivo", "participio", "gerundio"}
 PRONOMINAL = {"no": "none", "puede": "optional", "solo pronominal": "required"}
+REGULAR_MODELS = {"ar": "amar", "er": "temer", "ir": "partir"}
+UNACCENT = str.maketrans("áéíóú", "aeiou")
 WORD = re.compile(r"[a-záéíóúüñ]+")
 
 
@@ -69,8 +71,11 @@ def read_cell(value):
 
 def read_verbs():
     metadata = defaultdict(list)
+    regular_flags = defaultdict(set)
     for row in read_csv("wordkers-verbos.csv.gz", ("infinitivo", "pronominal", "doble_participio", "regular")):
-        metadata[read_word(row["infinitivo"])].append(PRONOMINAL[row["pronominal"]])
+        lemma = read_word(row["infinitivo"])
+        metadata[lemma].append(PRONOMINAL[row["pronominal"]])
+        regular_flags[lemma].add(row["regular"])
 
     verbs = {}
     fields = ("infinitivo", "modo", "tiempo", "forma", *PERSON_COLUMNS, "irregulares", "defectivas")
@@ -100,7 +105,8 @@ def read_verbs():
     for lemma, entry in verbs.items():
         if set(entry["forms"]) != set(TENSES.values()) or entry["forms"]["infinitivo"] != lemma:
             raise ValueError(f"Incomplete or inconsistent paradigm for {lemma}")
-    return verbs, sorted(metadata.keys() - verbs.keys())
+    mixed = {lemma for lemma, flags in regular_flags.items() if flags == {"t", "f"}}
+    return verbs, sorted(metadata.keys() - verbs.keys()), mixed
 
 
 def apply_overrides(verbs, overrides):
@@ -147,15 +153,68 @@ def write_versioned(output, name, content):
     return filename
 
 
-def write_search_index(output, verbs):
+def conjugation_cells(tense, value):
+    return (value,) if tense in NONFINITE else value
+
+
+def regular_spellings(stem, ending, verb_class):
+    first = ending[:1]
+    if verb_class == "ar" and first in ("e", "i"):
+        replacements = (("gu", "gü"), ("g", "gu"), ("c", "qu"), ("z", "c"))
+    elif verb_class != "ar" and first in ("a", "o", "u"):
+        replacements = (("gu", "g"), ("qu", "c"), ("g", "j"), ("c", "z"))
+    else:
+        replacements = ()
+    for before, after in replacements:
+        if stem.endswith(before):
+            return {stem + ending, stem[:-len(before)] + after + ending}
+    return {stem + ending}
+
+
+def regular_endings(verbs):
+    endings = {}
+    for verb_class, model in REGULAR_MODELS.items():
+        stem_length = len(model) - 2
+        endings[verb_class] = {
+            tense: [form[stem_length:].translate(UNACCENT) if form else None for form in conjugation_cells(tense, value)]
+            for tense, value in verbs[model]["forms"].items()
+        }
+    return endings
+
+
+def conjugation_regularity(lemma, entry, endings, has_mixed_senses):
+    # Compare the forms after editorial corrections. Systematic spelling and accent
+    # variants count as regular, and missing cells can indicate a defective verb.
+    if entry.get("restricted"):
+        return "irregular"
+    unaccented = lemma.translate(UNACCENT)
+    stem, verb_class = unaccented[:-2], unaccented[-2:]
+    has_irregular_form = False
+    for tense, value in entry["forms"].items():
+        for cell, ending in zip(conjugation_cells(tense, value), endings[verb_class][tense]):
+            if ending is None:
+                continue
+            accepted = {form.translate(UNACCENT) for form in (cell if isinstance(cell, list) else [cell]) if form}
+            regular = regular_spellings(stem, ending, verb_class)
+            if not accepted & regular:
+                return "irregular"
+            has_irregular_form |= bool(accepted - regular)
+    if has_irregular_form:
+        return "mixed" if has_mixed_senses else "irregular"
+    return "regular"
+
+
+def write_search_index(output, verbs, mixed_senses):
     catalog = []
     buckets = defaultdict(lambda: defaultdict(list))
     folding = {0x0301: None, 0x0308: None}
+    endings = regular_endings(verbs)
     for index, (lemma, entry) in enumerate(verbs.items()):
-        catalog.append([lemma, entry["pronominal"]])
+        regularity = conjugation_regularity(lemma, entry, endings, lemma in mixed_senses)
+        catalog.append([lemma, entry["pronominal"], regularity])
         words = set()
         for tense, value in entry["forms"].items():
-            for cell in (value,) if tense in NONFINITE else value:
+            for cell in conjugation_cells(tense, value):
                 if isinstance(cell, list):
                     words.update(cell)
                 elif cell:
@@ -180,7 +239,7 @@ def build(output):
         if sha256((SOURCES / filename).read_bytes()) != expected:
             raise ValueError(f"Checksum mismatch: {filename}")
 
-    verbs, without_forms = read_verbs()
+    verbs, without_forms, mixed_senses = read_verbs()
     editorial = json.loads((ROOT / "data/editorial.json").read_text(encoding="utf-8"))
     apply_overrides(verbs, editorial["overrides"])
 
@@ -196,7 +255,7 @@ def build(output):
         "verbCount": len(verbs),
         "sourceLemmasWithoutForms": without_forms,
         "shards": {letter: write_versioned(output, letter, bucket) for letter, bucket in buckets.items()},
-        "search": write_search_index(output, verbs),
+        "search": write_search_index(output, verbs, mixed_senses),
     }
     manifest["dataVersion"] = sha256(json_bytes(manifest))[:16]
     write_atomic(output / "manifest.json", json_bytes(manifest))

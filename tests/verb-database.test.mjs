@@ -226,6 +226,18 @@ test("the browser covers the catalog and searches infinitives and conjugated for
   assert.deepEqual(await search.search("sin coincidencias posibles"), []);
 });
 
+test("the verb catalog classifies each conjugation and preserves mixed patterns", async () => {
+  const search = await openVerbSearch(database, fileFetch);
+  assert.ok(search.entries.every(({ regularity }) => ["regular", "irregular", "mixed"].includes(regularity)));
+  for (const verb of ["abajar", "tocar", "llegar", "cazar", "dirigir", "distinguir", "averiguar", "enviar", "lavarse", "abolir"]) {
+    assert.equal(search.getVerb(verb).regularity, "regular", verb);
+  }
+  for (const verb of ["ser", "escribir", "imprimir", "reír", "arrepentirse", "seguir", "balbucir"]) {
+    assert.equal(search.getVerb(verb).regularity, "irregular", verb);
+  }
+  assert.equal(search.getVerb("apostar").regularity, "mixed");
+});
+
 test("highlighting recognizes endings and shows irregular stems or whole forms", async () => {
   const cases = [
     ["abajar", "presente_indicativo", "yo", "abajo", "", "abaj", "o", "", false],
