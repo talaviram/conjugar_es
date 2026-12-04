@@ -1,3 +1,4 @@
+import { comparePracticeRank, rankPracticeContexts } from "./practice-history.mjs";
 import { etiquetasDeFormas, formasNoPersonales } from "./verb-database.mjs";
 
 const a1 = ["presente_indicativo", "infinitivo", "participio"];
@@ -42,52 +43,72 @@ function shuffled(values, random) {
   return items;
 }
 
-async function questionFor(database, verb, forms, people, random) {
+function peopleFor(form, people) {
+  if (formasNoPersonales.includes(form)) return [null];
+  if (form.startsWith("imperativo_")) {
+    return people.filter((person) => person !== "yo").map((person) => commandPeople[person] ?? person);
+  }
+  return people;
+}
+
+async function questionAt(database, verb, form, person) {
+  const answers = await database.forms(verb, form, person);
+  if (!answers.length) return null;
+  if (form !== "infinitivo") return { verb, form, person, answers };
+  const [cue] = await database.forms(verb, "gerundio");
+  return cue ? { verb, form, person, answers, cue } : null;
+}
+
+async function questionFor(database, verb, forms, people, random, preferred) {
+  for (const { form, person } of preferred) {
+    const question = await questionAt(database, verb, form, person);
+    if (question) return question;
+  }
   for (const form of shuffled(forms, random)) {
-    let candidates = people;
-    if (formasNoPersonales.includes(form)) candidates = [null];
-    else if (form.startsWith("imperativo_")) {
-      candidates = people.filter((person) => person !== "yo").map((person) => commandPeople[person] ?? person);
-    }
-    for (const person of shuffled(candidates, random)) {
-      const answers = await database.forms(verb, form, person);
-      if (!answers.length) continue;
-      if (form !== "infinitivo") return { verb, form, person, answers };
-      const [cue] = await database.forms(verb, "gerundio");
-      if (cue) return { verb, form, person, answers, cue };
+    for (const person of shuffled(peopleFor(form, people), random)) {
+      const question = await questionAt(database, verb, form, person);
+      if (question) return question;
     }
   }
   return null;
 }
 
-async function sampleQuestions(database, entries, count, kind, forms, people, random) {
-  if (!count) return [];
-  if (entries.length < count) {
-    throw new QuizPoolError(kind, count, entries.length,
-      `The pool contains ${entries.length} ${kind} verbs. The quiz requires ${count}.`);
-  }
-  const verbs = shuffled(entries, random);
+function practiceFocus(practice, forms, people, random, prioritizeWeakForms) {
+  if (!prioritizeWeakForms || !practice.length) return () => [];
+
+  const inQuiz = ({ form, person }) => forms.includes(form) && peopleFor(form, people).includes(person);
+  const shared = rankPracticeContexts(practice).filter(inQuiz);
+  const total = shared.reduce((sum, { score }) => sum + score, 0);
+  return (entry) => {
+    const own = entry?.contexts.filter(inQuiz).sort((first, second) => second.score - first.score);
+    if (own?.length) return own;
+    // Keep variety across new verbs while giving difficult forms more opportunities to appear.
+    if (!shared.length || random() >= 0.5) return [];
+    let remaining = random() * total;
+    const focus = shared.find(({ score }) => (remaining -= score) < 0);
+    return focus ? [focus] : [];
+  };
+}
+
+async function collectQuestions(entries, count, makeQuestion) {
   const questions = [];
   let offset = 0;
-  while (questions.length < count && offset < verbs.length) {
-    const batch = verbs.slice(offset, offset + count - questions.length);
-    const results = await Promise.all(batch.map(({ name }) => questionFor(database, name, forms, people, random)));
+  while (questions.length < count && offset < entries.length) {
+    const batch = entries.slice(offset, offset + count - questions.length);
+    const results = await Promise.all(batch.map(makeQuestion));
     questions.push(...results.filter(Boolean));
     offset += batch.length;
-  }
-  if (questions.length !== count) {
-    throw new QuizPoolError(kind, count, questions.length,
-      `${questions.length} ${kind} verbs have the selected forms. The quiz requires ${count}.`);
   }
   return questions;
 }
 
 export async function createQuiz(database, catalog, {
   count, level = "A1", forms = quizPresets[level], pool = "all", irregularPercent = 50,
-  people = defaultPeople, random = Math.random,
+  reviewPercent = 0, practice = [], prioritizeWeakForms = true, people = defaultPeople, random = Math.random,
 }) {
   if (!quizSizes.includes(count) || !quizPools.includes(pool) ||
       !Number.isFinite(irregularPercent) || irregularPercent < 0 || irregularPercent > 100 ||
+      !Number.isFinite(reviewPercent) || reviewPercent < 0 || reviewPercent > 100 ||
       !Array.isArray(forms) || !forms.length || forms.some((form) => !Object.hasOwn(etiquetasDeFormas, form))) {
     throw new RangeError("Invalid quiz options");
   }
@@ -101,9 +122,39 @@ export async function createQuiz(database, catalog, {
   const regular = entries.filter(({ regularity }) => regularity === "regular");
   const irregular = entries.filter(({ regularity }) => regularity === "irregular" || regularity === "mixed");
   const irregularCount = Math.round(count * irregularPercent / 100);
-  const [regularQuestions, irregularQuestions] = await Promise.all([
-    sampleQuestions(database, regular, count - irregularCount, "regular", forms, people, random),
-    sampleQuestions(database, irregular, irregularCount, "irregular", forms, people, random),
-  ]);
-  return shuffled([...regularQuestions, ...irregularQuestions], random);
+  const groups = [
+    { entries: regular, slots: count - irregularCount, kind: "regular" },
+    { entries: irregular, slots: irregularCount, kind: "irregular" },
+  ];
+  const history = new Map(practice.map((entry) => [entry.verb, entry]));
+  const reviewTarget = Math.round(count * reviewPercent / 100);
+  const focus = practiceFocus(practice, forms, people, random, prioritizeWeakForms);
+  const makeQuestion = ({ name }) => questionFor(database, name, forms, people, random, focus(history.get(name)));
+  const compareVerbs = (first, second) => comparePracticeRank(history.get(first), history.get(second));
+
+  const candidates = await Promise.all(groups.map(async ({ entries, slots, kind }) => {
+    if (entries.length < slots) {
+      throw new QuizPoolError(kind, slots, entries.length,
+        `The pool contains ${entries.length} ${kind} verbs. The quiz requires ${slots}.`);
+    }
+    const saved = entries.filter(({ name }) => history.has(name)).sort((first, second) => compareVerbs(first.name, second.name));
+    const fresh = shuffled(entries.filter(({ name }) => !history.has(name)), random);
+    const newQuestions = await collectQuestions(fresh, slots, makeQuestion);
+    const required = slots - newQuestions.length;
+    const review = await collectQuestions(saved, Math.min(slots, Math.max(required, reviewTarget)), makeQuestion);
+    if (review.length < required) {
+      const available = newQuestions.length + review.length;
+      throw new QuizPoolError(kind, slots, available,
+        `${available} ${kind} verbs have the selected forms. The quiz requires ${slots}.`);
+    }
+    return { slots, newQuestions, mandatory: review.slice(0, required), optional: review.slice(required) };
+  }));
+  const mandatoryCount = candidates.reduce((sum, { mandatory }) => sum + mandatory.length, 0);
+  const selected = new Set(candidates.flatMap(({ optional }) => optional)
+    .sort((first, second) => compareVerbs(first.verb, second.verb)).slice(0, Math.max(0, reviewTarget - mandatoryCount)));
+  const questions = candidates.flatMap(({ slots, newQuestions, mandatory, optional }) => {
+    const review = [...mandatory, ...optional.filter((question) => selected.has(question))];
+    return [...review, ...newQuestions.slice(0, slots - review.length)];
+  });
+  return shuffled(questions, random);
 }

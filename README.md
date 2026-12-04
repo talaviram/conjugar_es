@@ -81,6 +81,10 @@ const questions = await createQuiz(database, catalog, {
 
 The quiz generates one question per distinct verb and returns all accepted answers for each question. `count` accepts 10, 20, or 30. Use `pool` to draw from the top 50, 100, or 200 verbs by CORPES rank, or pass `"all"` for the whole catalog. `irregularPercent` ranges from 0 to 100 and rounds to the nearest whole verb. Mixed regular and irregular paradigms count toward the irregular quota. An infeasible combination raises a `RangeError`. The defaults are A1, the whole catalog, and 50% irregular verbs.
 
+The browser saves difficulty by verb and by form and person. An incorrect submission adds one difficulty point. A spelling-mark-only error adds 0.25 for one changed letter or 0.5 for several. A correct answer removes one point, and the verb leaves the list at zero. Open **Ajustes → Práctica** to review, remove, or reset this history.
+
+Pass the entries from `createPracticeHistory().list()` as `practice`, and set `reviewPercent` to target a share of saved verbs within the selected frequency pool and irregular quota. The app starts the slider at 30%. The generator fills the round from other available verbs when needed. `prioritizeWeakForms` also favors difficult form and person combinations on other verbs when they fit the quiz options.
+
 The cumulative presets cover A1, A2, B1, B2.1, and B2.2. The two B2 presets split the B2 material for this app. Supply `forms` to use a custom selection from `etiquetasDeFormas` and `people` to limit the pronouns. [Instituto Cervantes A1–A2 grammar inventory](https://cvc.cervantes.es/ensenanza/biblioteca_ele/plan_curricular/niveles/02_gramatica_inventario_a1-a2.htm) · [B1–B2 grammar inventory](https://cvc.cervantes.es/ensenanza/biblioteca_ele/plan_curricular/niveles/02_gramatica_inventario_b1-b2.htm)
 
 ## Reference tests

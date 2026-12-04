@@ -23,7 +23,15 @@ function showSpelling(element, letters, changes) {
   element.normalize();
 }
 
-export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups, getPeople, translationButton }) {
+function closestCorrection(response, { verdict, answers }) {
+  const candidates = verdict === "accent"
+    ? answers.filter((expected) => gradeAnswer(response, [expected]) === "accent")
+    : answers;
+  return candidates.map((expected) => ({ expected, ...compareAnswerSpelling(response, expected) }))
+    .sort((first, second) => first.distance - second.distance)[0];
+}
+
+export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups, getPeople, translationButton, practiceHistory }) {
   const title = dialog.querySelector("#titulo-prueba");
   const setup = dialog.querySelector("#configurar-prueba");
   const options = dialog.querySelector("#opciones-prueba");
@@ -32,6 +40,10 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   const percent = dialog.querySelector("#irregulares-prueba");
   const percentLabel = dialog.querySelector("#porcentaje-prueba");
   const fraction = dialog.querySelector("#recuento-prueba");
+  const review = dialog.querySelector("#repaso-prueba");
+  const reviewLabel = dialog.querySelector("#porcentaje-repaso-prueba");
+  const reviewCount = dialog.querySelector("#recuento-repaso-prueba");
+  const focusWeakForms = dialog.querySelector("#priorizar-dificultades-prueba");
   const level = dialog.querySelector("#nivel-prueba");
   const edit = dialog.querySelector("#editar-prueba");
   const editor = dialog.querySelector("#formas-prueba");
@@ -89,6 +101,12 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     percent.setAttribute("aria-valuetext", percentLabel.value);
     const irregulars = Math.round(Number(count.value) * Number(percent.value) / 100);
     fraction.textContent = `${irregulars} de ${count.value} verbos`;
+    reviewLabel.value = `${review.value}%`;
+    review.setAttribute("aria-valuetext", reviewLabel.value);
+    const target = Math.round(Number(count.value) * Number(review.value) / 100);
+    reviewCount.textContent = practiceHistory.list().length
+      ? `Objetivo de repaso · ${target} de ${count.value} verbos`
+      : "Aún no tienes verbos guardados para repasar.";
     start.disabled = selectedForms().length === 0;
     status.textContent = start.disabled ? "Elige al menos un tiempo o una forma." : "";
   }
@@ -153,7 +171,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     return { verdict, answers };
   }
 
-  function showVerdict(response, { verdict, answers }) {
+  function showVerdict(response, { verdict, answers }, closest) {
     const outcome = verdicts[verdict];
     const mark = document.createElement("span");
     mark.className = `quiz-mark quiz-mark-${verdict}`;
@@ -171,11 +189,6 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
       return;
     }
 
-    const candidates = verdict === "accent"
-      ? answers.filter((expected) => gradeAnswer(response, [expected]) === "accent")
-      : answers;
-    const [closest] = candidates.map((expected) => ({ expected, ...compareAnswerSpelling(response, expected) }))
-      .sort((first, second) => first.distance - second.distance);
     showSpelling(markedAnswer, closest.typed, closest.typedErrors);
     answer.hidden = true;
     markedAnswer.hidden = false;
@@ -188,7 +201,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
 
   edit.addEventListener("click", () => showEditor(editor.hidden));
   for (const control of [count, pool]) control.addEventListener("change", updateOptions);
-  percent.addEventListener("input", updateOptions);
+  for (const slider of [percent, review]) slider.addEventListener("input", updateOptions);
   level.addEventListener("change", applyPreset);
   editor.addEventListener("change", () => {
     custom.hidden = false;
@@ -216,6 +229,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
         count: Number(count.value), forms: selectedForms(),
         pool: pool.value === "all" ? pool.value : Number(pool.value),
         irregularPercent: Number(percent.value), people: getPeople(),
+        reviewPercent: Number(review.value), practice: practiceHistory.list(), prioritizeWeakForms: focusWeakForms.checked,
       });
       if (!dialog.open || request !== revision) return;
       questions = round;
@@ -273,7 +287,10 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     try {
       const result = await checkAnswer(question, response);
       if (!dialog.open || request !== revision) return;
-      showVerdict(response, result);
+      const closest = result.verdict === "correct" ? null : closestCorrection(response, result);
+      await practiceHistory.record(question, result.verdict, closest?.corrections.size);
+      if (!dialog.open || request !== revision) return;
+      showVerdict(response, result, closest);
       points += verdicts[result.verdict].points;
       check.textContent = index + 1 === questions.length ? "Ver resultado" : "Siguiente";
       check.disabled = false;

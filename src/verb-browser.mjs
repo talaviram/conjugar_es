@@ -1,4 +1,6 @@
 import { conjugationParts } from "./conjugation-highlights.mjs";
+import { createPracticeHistory } from "./practice-history.mjs";
+import { setupPracticeSettings } from "./practice-settings.mjs";
 import { setupQuizDialog } from "./quiz-dialog.mjs";
 import { createTranslationButton, setupTranslationDialog } from "./translation-dialog.mjs";
 import { etiquetasDeFormas, formasNoPersonales, openVerbDatabase } from "./verb-database.mjs";
@@ -58,6 +60,8 @@ const settings = document.getElementById("ajustes");
 const settingsButton = document.getElementById("abrir-ajustes");
 const settingsTabs = [...settings.querySelectorAll("[role=tab]")];
 const defaultLanguage = document.getElementById("idioma-predeterminado");
+const practiceHistory = createPracticeHistory();
+const renderPracticeSettings = setupPracticeSettings(document.getElementById("ajustes-practica"), practiceHistory);
 const sources = document.getElementById("fuentes");
 const preferences = translationPreferences();
 const translationDialog = document.getElementById("traduccion");
@@ -75,6 +79,7 @@ function selectSettingsTab(selectedTab) {
     tab.tabIndex = active ? 0 : -1;
     document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
   }
+  if (selectedTab.id === "pestana-practica") renderPracticeSettings();
 }
 
 for (const [index, tab] of settingsTabs.entries()) {
@@ -510,6 +515,7 @@ try {
     database,
     catalog,
     translationButton,
+    practiceHistory,
     formGroups: groups.map(({ title, matrices }) => [title, matrices ? matrices.flatMap(([, forms]) => forms) : formasNoPersonales]),
     getPeople: () => personRows.map(([person]) => person).filter((person) => !detailView.classList.contains(`hide-${person}`)),
   });

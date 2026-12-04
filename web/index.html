@@ -113,6 +113,15 @@
             <p id="recuento-prueba" class="quiz-status"></p>
           </div>
           <div>
+            <div class="quiz-range-header">
+              <label for="repaso-prueba">Verbos para repasar</label>
+              <output id="porcentaje-repaso-prueba" for="repaso-prueba">30%</output>
+            </div>
+            <input id="repaso-prueba" type="range" min="0" max="100" value="30" step="1" aria-describedby="recuento-repaso-prueba">
+            <p id="recuento-repaso-prueba" class="quiz-status"></p>
+            <label class="quiz-focus-option"><input id="priorizar-dificultades-prueba" type="checkbox" checked> Priorizar tiempos y personas difíciles</label>
+          </div>
+          <div>
             <label for="nivel-prueba">Nivel</label>
             <div class="quiz-level">
               <div class="language-field"><select id="nivel-prueba"></select></div>
@@ -156,6 +165,7 @@
       </header>
       <div class="settings-tabs" role="tablist" aria-label="Secciones de ajustes">
         <button id="pestana-general" type="button" role="tab" aria-selected="true" aria-controls="ajustes-general" autofocus>General</button>
+        <button id="pestana-practica" type="button" role="tab" aria-selected="false" aria-controls="ajustes-practica" tabindex="-1">Práctica</button>
         <button id="pestana-acerca" type="button" role="tab" aria-selected="false" aria-controls="ajustes-acerca" tabindex="-1">Acerca de</button>
       </div>
       <div id="ajustes-general" role="tabpanel" aria-labelledby="pestana-general">
@@ -171,6 +181,15 @@
           <label><input type="checkbox" value="vos" checked> Mostrar vos</label>
           <label><input type="checkbox" value="vosotros" checked> Mostrar vosotros / vosotras</label>
         </fieldset>
+      </div>
+      <div id="ajustes-practica" class="practice-settings" role="tabpanel" aria-labelledby="pestana-practica" hidden>
+        <p id="estado-practica" class="quiz-status" role="status" tabindex="-1"></p>
+        <details id="dificultades-practica" hidden>
+          <summary>Tiempos y personas con más dificultad</summary>
+          <ul class="practice-contexts"></ul>
+        </details>
+        <ol id="ranking-practica" class="practice-ranking" aria-label="Verbos por dificultad"></ol>
+        <button id="reiniciar-practica" class="quiet" type="button" hidden>Borrar todo el historial</button>
       </div>
       <div id="ajustes-acerca" class="settings-credits" role="tabpanel" aria-labelledby="pestana-acerca" hidden>
         <h3>Fuentes y licencias</h3>

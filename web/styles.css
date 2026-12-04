@@ -138,6 +138,15 @@ tbody tr { border-top: 1px solid var(--line); }
 .person-options input { flex: none; width: 1.05rem; height: 1.05rem; margin: 0; accent-color: var(--accent); }
 .settings-credits ul { margin: .55rem 0 0; padding-inline-start: 1.1rem; color: var(--muted); font-size: .9rem; line-height: 1.5; }
 .settings-credits li + li { margin-top: .55rem; }
+.practice-settings { display: grid; gap: .75rem; }
+.practice-settings summary { cursor: pointer; font-size: .9rem; color: var(--accent); }
+.practice-ranking { margin: 0; padding-inline-start: 1.65rem; }
+.practice-ranking > li { padding: .3rem 0 .45rem .2rem; border-top: 1px solid var(--line); }
+.practice-ranking > li::marker { color: var(--muted); font-variant-numeric: tabular-nums; }
+.practice-verb-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: .55rem; }
+.practice-verb-row button, #reiniciar-practica { min-height: 2.75rem; }
+.practice-contexts { margin-block: .4rem; padding-inline-start: 1.2rem; font-size: .875rem; color: var(--muted); line-height: 1.5; }
+#reiniciar-practica { justify-self: start; }
 .translation-controls { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .6rem; }
 .language-field { position: relative; }
 .language-field::after { content: ""; position: absolute; right: 1rem; top: 50%; width: .45rem; height: .45rem; border: solid var(--accent); border-width: 0 2px 2px 0; transform: translateY(-70%) rotate(45deg); pointer-events: none; }
@@ -156,7 +165,9 @@ tbody tr { border-top: 1px solid var(--line); }
 .quiz-range-header { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
 .quiz-range-header label { margin: 0; }
 .quiz-range-header output { font-weight: 650; white-space: nowrap; }
-#irregulares-prueba { display: block; width: 100%; margin: .35rem 0; accent-color: var(--accent); }
+.quiz-options input[type="range"] { display: block; width: 100%; margin: .35rem 0; accent-color: var(--accent); }
+.quiz-focus-option { display: flex; align-items: center; gap: .45rem; min-height: 2.5rem; margin: .3rem 0 0; font-size: .9rem; font-weight: 500; }
+.quiz-focus-option input { flex: none; accent-color: var(--accent); }
 .quiz-forms { display: grid; gap: .75rem; max-height: min(45dvh, 18rem); overflow: auto; padding: .65rem .75rem; border: 1px solid var(--line); border-radius: .45rem; }
 .quiz-forms legend { margin-bottom: .3rem; padding: 0; font-weight: 680; }
 .quiz-forms label { display: flex; align-items: start; gap: .5rem; min-height: 2rem; margin: 0; padding-block: .25rem; font-size: .88rem; font-weight: 500; cursor: pointer; }
