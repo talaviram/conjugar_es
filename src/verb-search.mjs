@@ -1,3 +1,4 @@
+import { foldSpanishSpelling } from "./spanish-spelling.mjs";
 import { etiquetasDeFormas, formasNoPersonales } from "./verb-database.mjs";
 
 const collator = new Intl.Collator("es", { sensitivity: "variant" });
@@ -12,7 +13,7 @@ function normalizedText(text) {
 }
 
 export function normalizeSearch(text) {
-  return normalizedText(text).normalize("NFD").replace(/[\u0301\u0308]/gu, "").normalize("NFC");
+  return foldSpanishSpelling(normalizedText(text));
 }
 
 function editDistance(query, name, limit) {
@@ -95,12 +96,18 @@ export async function openVerbSearch(database, fetchImpl = globalThis.fetch) {
 
   async function match(entry, query, spelling) {
     let accentMatch;
+    let fewestChanges = Infinity;
     for (const verb of entry.choices) {
       const forms = await Promise.all(cells.map(([tense, person]) => database.forms(verb, tense, person)));
       for (const answers of forms) {
         for (const form of answers) {
           if (form === spelling) return { verb, form };
-          if (!accentMatch && normalizeSearch(form) === query) accentMatch = { verb, form };
+          if (normalizeSearch(form) !== query) continue;
+          const changes = [...form].filter((letter, index) => letter !== spelling[index]).length;
+          if (changes < fewestChanges) {
+            accentMatch = { verb, form };
+            fewestChanges = changes;
+          }
         }
       }
     }
@@ -124,7 +131,7 @@ export async function openVerbSearch(database, fetchImpl = globalThis.fetch) {
       ranked.set(entry.lemma, { ...entry, verb, rank });
     }
 
-    if (query.length >= 2 && /^[a-zñ ]+$/u.test(query)) {
+    if (query.length >= 2 && /^[a-z ]+$/u.test(query)) {
       const words = candidateWords(query.split(" ").at(-1));
       const indices = new Set((await Promise.all(words.map(candidates))).flat());
       await Promise.all([...indices].map(async (index) => {

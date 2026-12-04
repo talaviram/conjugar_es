@@ -31,7 +31,7 @@ gradeAnswer("he imprimido", variants); // "correct"
 
 `forms(infinitive, tense, person?, options?)` returns an array of accepted forms, with the default form first. Omit `person` for non-finite forms. For finite forms, use `yo`, `tú`, `vos`, `él`, `ella`, `usted`, `nosotros`, `nosotras`, `vosotros`, `vosotras`, `ellos`, `ellas`, or `ustedes`. For third-person commands, the prompt should use `usted` or `ustedes`. A missing or restricted cell returns an empty array, which a practice round can skip. Pass `{ includeRestricted: true }` as the fourth argument for reference lookup of uncommon source forms.
 
-An infinitive ending in `-se` requests pronominal forms, including `me arrepiento`, `no te arrepientas`, and `arrepiéntete`. A pronominal-only lemma also works without the suffix. `gradeAnswer` returns `correct`, `accent`, or `incorrect`. It accepts case, spacing, and Unicode normalization differences and distinguishes acute accents from spelling differences such as `n` versus `ñ`.
+An infinitive ending in `-se` requests pronominal forms, including `me arrepiento`, `no te arrepientas`, and `arrepiéntete`. A pronominal-only lemma also works without the suffix. `gradeAnswer` returns `correct`, `accent`, or `incorrect`. It accepts case, spacing, and Unicode normalization differences. The `accent` result covers acute accents, diaereses, and `n` versus `ñ`.
 
 The form IDs use Spanish names in both the generated files and the lookup API. Use `etiquetasDeFormas` for the accented Spanish labels shown to learners. [RAE and ASALE conjugation models](https://www.rae.es/dpd/ayuda/modelos-de-conjugacion-verbal)
 
@@ -63,6 +63,8 @@ The extracted verb counts and the build’s catalog frequency file are distribut
 `await database.verbFrequencies()` returns counts keyed by the catalog’s base infinitive. An absent key means the corpus has no measured count for that entry. `search("", { sort: "frequency" })` on an instance from `openVerbSearch(database)` lists measured verbs in descending order, breaks ties alphabetically, and places unmeasured verbs last. For a nonempty query, frequency sorts matches of equal relevance.
 
 ## Quiz API
+
+Open **Hacer una prueba** in the footer to configure a round. The quiz uses the browser’s verb data for question generation and grading. The **vos** and **vosotros** switches in settings also apply to quiz prompts. Answers that differ from an accepted form only in accents, diaereses, or `n` versus `ñ` earn half a point.
 
 ```js
 import { createQuiz } from "./src/verb-quiz.mjs";

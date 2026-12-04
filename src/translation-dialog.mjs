@@ -1,5 +1,26 @@
 import { createVerbTranslator, suggestedTranslationLanguage, translationLanguages, TranslationLimitError } from "./verb-translation.mjs";
 
+export function createTranslationButton(verb, openTranslation) {
+  const button = document.createElement("button");
+  button.className = "icon-button translate-verb";
+  button.type = "button";
+  button.title = `Traducir ${verb}`;
+  button.setAttribute("aria-label", button.title);
+  button.setAttribute("aria-haspopup", "dialog");
+
+  const icon = document.createElement("span");
+  icon.className = "translate-icon";
+  icon.setAttribute("aria-hidden", "true");
+  for (const character of ["A", "文"]) {
+    const tile = document.createElement("span");
+    tile.textContent = character;
+    icon.append(tile);
+  }
+  button.append(icon);
+  button.addEventListener("click", () => openTranslation(verb));
+  return button;
+}
+
 export function setupTranslationDialog(dialog, preferences) {
   const verbName = dialog.querySelector("#verbo-traduccion");
   const form = dialog.querySelector("#formulario-traduccion");

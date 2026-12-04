@@ -8,7 +8,8 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 import { after, before, test } from "node:test";
 import { gunzipSync } from "node:zlib";
 import { conjugationParts } from "../src/conjugation-highlights.mjs";
-import { etiquetasDeFormas, formasNoPersonales, gradeAnswer, openVerbDatabase } from "../src/verb-database.mjs";
+import { compareAnswerSpelling } from "../src/spanish-spelling.mjs";
+import { etiquetasDeFormas, formasNoPersonales, gradeAnswer, openVerbDatabase, VerbDataError } from "../src/verb-database.mjs";
 import { createQuiz, QuizPoolError, quizPools, quizPresets, quizSizes } from "../src/verb-quiz.mjs";
 import { openVerbSearch } from "../src/verb-search.mjs";
 
@@ -249,30 +250,50 @@ test("answer grading distinguishes accents from spelling and accepts variants", 
   assert.equal(gradeAnswer(" oi\u0301 ", ["oí"]), "correct");
   assert.equal(gradeAnswer("he imprimido", ["he impreso", "he imprimido"]), "correct");
   assert.equal(gradeAnswer("hablas", ["hablás"]), "accent");
+  assert.equal(gradeAnswer("hablás", ["hablas", "hablás"]), "correct");
   assert.equal(gradeAnswer("toco", ["toqué"]), "incorrect");
-  assert.equal(gradeAnswer("anadió", ["añadió"]), "incorrect");
-  assert.equal(gradeAnswer("averigue", ["averigüe"]), "incorrect");
+  assert.equal(gradeAnswer("anadió", ["añadió"]), "accent");
+  assert.equal(gradeAnswer("averigue", ["averigüe"]), "accent");
+  assert.equal(gradeAnswer("entreveneis", ["entrevenís"]), "incorrect");
   assert.equal(gradeAnswer("", []), "incorrect");
+});
+
+test("answer highlights align extra, missing and accented letters", () => {
+  const cases = [
+    ["entreveneis", "entrevenís", "ei", "í"],
+    ["ENTREVENIS", "entrevenís", "I", "í"],
+    ["he imprmido", "he imprimido", "", "i"],
+    ["añadde", "añade", "d", ""],
+    [" ¡ NO   ANADES ! ", "no añades", "N", "ñ"],
+  ];
+  for (const [typed, expected, typedErrors, corrections] of cases) {
+    const diff = compareAnswerSpelling(typed, expected);
+    assert.equal(diff.typed.filter((_, index) => diff.typedErrors.has(index)).join(""), typedErrors, typed);
+    assert.equal(diff.correct.filter((_, index) => diff.corrections.has(index)).join(""), corrections, typed);
+  }
 });
 
 test("data loads by letter, concurrent lookups share a request, and failures can retry", async () => {
   const requests = [];
-  let fail = true;
+  const disconnected = new TypeError("Failed to fetch");
   const loaded = await openVerbDatabase(manifestUrl, async (url) => {
     requests.push(url.pathname);
-    if (fail && /\/h\./u.test(url.pathname)) {
-      fail = false;
-      return new Response(null, { status: 503 });
+    if (/\/h\./u.test(url.pathname)) {
+      if (requests.length === 2) throw disconnected;
+      if (requests.length === 3) return new Response(null, { status: 503 });
     }
     return fileFetch(url);
   });
   assert.equal(requests.length, 1);
-  await assert.rejects(loaded.forms("hablar", "presente_indicativo", "yo"), /503/u);
+  await assert.rejects(loaded.forms("hablar", "presente_indicativo", "yo"),
+    (error) => error instanceof VerbDataError && error.cause === disconnected);
+  await assert.rejects(loaded.forms("hablar", "presente_indicativo", "yo"),
+    (error) => error instanceof VerbDataError && /503/u.test(error.message));
   assert.deepEqual(await Promise.all([
     loaded.forms("hablar", "presente_indicativo", "yo"),
     loaded.forms("hacer", "presente_indicativo", "yo"),
   ]), [["hablo"], ["hago"]]);
-  assert.equal(requests.length, 3);
+  assert.equal(requests.length, 4);
 });
 
 test("the browser covers the catalog and searches infinitives and conjugated forms", async () => {
@@ -281,7 +302,7 @@ test("the browser covers the catalog and searches infinitives and conjugated for
   assert.equal(search.getVerb("arrepentir").selected, "arrepentirse");
   assert.equal(search.getVerb("lavarse").selected, "lavarse");
 
-  for (const [query, verb] of [["habalr", "hablar"], ["oir", "oír"], ["arrepentirse", "arrepentirse"]]) {
+  for (const [query, verb] of [["habalr", "hablar"], ["oir", "oír"], ["anadir", "añadir"], ["añadir", "añadir"], ["arrepentirse", "arrepentirse"]]) {
     const matches = await search.search(query);
     assert.ok(matches.some((match) => match.verb === verb), query);
   }
@@ -297,6 +318,12 @@ test("the browser covers the catalog and searches infinitives and conjugated for
     ["han escrito", "escribir", "han escrito"],
     ["iros", "irse", "iros"],
     ["lavemonos", "lavarse", "lavémonos"],
+    ["anade", "añadir", "añade"],
+    ["añade", "añadir", "añade"],
+    ["averigue", "averiguar", "averigüe"],
+    ["averigüe", "averiguar", "averigüe"],
+    ["entrevenis", "entrevenir", "entrevenís"],
+    ["entrevenís", "entrevenir", "entrevenís"],
   ];
   for (const [query, verb, form] of cases) {
     assert.ok((await search.search(query)).some((match) => match.verb === verb && match.form === form), query);

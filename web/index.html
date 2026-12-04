@@ -79,11 +79,74 @@
     </main>
     <footer class="bottom-bar">
       <div class="layout bottom-bar-inner">
+        <button id="abrir-prueba" type="button" class="quiet quiz-trigger" aria-haspopup="dialog" aria-controls="prueba" disabled>Hacer una prueba</button>
         <button id="abrir-ajustes" type="button" class="icon-button settings-button" aria-label="Ajustes" title="Ajustes" aria-haspopup="dialog" aria-controls="ajustes">
           <span aria-hidden="true">⚙︎</span>
         </button>
       </div>
     </footer>
+    <dialog id="prueba" class="app-dialog" aria-labelledby="titulo-prueba">
+      <header class="dialog-header">
+        <h2 id="titulo-prueba" tabindex="-1" autofocus>Hacer una prueba</h2>
+        <form method="dialog">
+          <button type="submit" class="icon-button close-dialog" aria-label="Cerrar prueba">×</button>
+        </form>
+      </header>
+      <form id="configurar-prueba" class="quiz-form">
+        <fieldset id="opciones-prueba" class="quiz-options" aria-label="Opciones de la prueba">
+          <div class="quiz-grid">
+            <div>
+              <label for="cantidad-prueba">Número de verbos</label>
+              <div class="language-field"><select id="cantidad-prueba"></select></div>
+            </div>
+            <div>
+              <label for="grupo-prueba">Grupo de verbos</label>
+              <div class="language-field"><select id="grupo-prueba"></select></div>
+            </div>
+          </div>
+          <div>
+            <div class="quiz-range-header">
+              <label for="irregulares-prueba">Verbos irregulares</label>
+              <output id="porcentaje-prueba" for="irregulares-prueba">50%</output>
+            </div>
+            <input id="irregulares-prueba" type="range" min="0" max="100" value="50" step="1" aria-describedby="recuento-prueba">
+            <p id="recuento-prueba" class="quiz-status"></p>
+          </div>
+          <div>
+            <label for="nivel-prueba">Nivel</label>
+            <div class="quiz-level">
+              <div class="language-field"><select id="nivel-prueba"></select></div>
+              <button id="editar-prueba" class="quiet" type="button" aria-expanded="false" aria-controls="formas-prueba">Editar</button>
+            </div>
+          </div>
+          <div id="formas-prueba" class="quiz-forms" hidden></div>
+        </fieldset>
+        <div>
+          <p id="estado-prueba" class="quiz-status" role="status"></p>
+          <button id="empezar-prueba" class="primary-button quiz-action" type="submit">Empezar</button>
+        </div>
+      </form>
+      <form id="pregunta-prueba" class="quiz-form" hidden>
+        <div>
+          <p id="progreso-prueba" class="quiz-status"></p>
+          <div class="quiz-verb-row"><p id="verbo-prueba" class="quiz-verb"></p></div>
+          <p id="forma-prueba"></p>
+        </div>
+        <div>
+          <label id="etiqueta-respuesta-prueba" for="respuesta-prueba">Tu respuesta</label>
+          <input id="respuesta-prueba" class="quiz-answer" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="progreso-prueba verbo-prueba forma-prueba">
+          <div id="respuesta-revisada-prueba" class="quiz-answer quiz-submitted-answer" role="group" aria-labelledby="etiqueta-respuesta-prueba" hidden></div>
+        </div>
+        <div>
+          <p id="correccion-prueba" class="quiz-status" role="status"></p>
+          <button id="comprobar-prueba" class="primary-button quiz-action" type="submit">Comprobar</button>
+        </div>
+      </form>
+      <div id="resultado-prueba" class="quiz-form" hidden>
+        <h3 id="puntuacion-prueba" tabindex="-1"></h3>
+        <button id="repetir-prueba" class="primary-button quiz-action" type="button">Otra prueba</button>
+      </div>
+    </dialog>
     <dialog id="ajustes" class="app-dialog" aria-labelledby="titulo-ajustes">
       <header class="dialog-header">
         <h2 id="titulo-ajustes">Ajustes</h2>
@@ -125,7 +188,7 @@
         <label for="idioma-traduccion">Idioma de destino</label>
         <div class="translation-controls">
           <div class="language-field"><select id="idioma-traduccion" autofocus></select></div>
-          <button type="submit" class="translate-submit" id="enviar-traduccion">Traducir</button>
+          <button type="submit" class="primary-button" id="enviar-traduccion">Traducir</button>
         </div>
       </form>
       <div class="translation-output" aria-live="polite" aria-atomic="true">

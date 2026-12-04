@@ -1,5 +1,6 @@
 import { conjugationParts } from "./conjugation-highlights.mjs";
-import { setupTranslationDialog } from "./translation-dialog.mjs";
+import { setupQuizDialog } from "./quiz-dialog.mjs";
+import { createTranslationButton, setupTranslationDialog } from "./translation-dialog.mjs";
 import { etiquetasDeFormas, formasNoPersonales, openVerbDatabase } from "./verb-database.mjs";
 import { normalizeSearch, openVerbSearch } from "./verb-search.mjs";
 import { translationLanguages, translationPreferences } from "./verb-translation.mjs";
@@ -61,6 +62,7 @@ const sources = document.getElementById("fuentes");
 const preferences = translationPreferences();
 const translationDialog = document.getElementById("traduccion");
 const openTranslation = setupTranslationDialog(translationDialog, preferences);
+const translationButton = (verb) => createTranslationButton(verb, openTranslation);
 
 for (const [code, label] of Object.entries(translationLanguages)) {
   defaultLanguage.add(new Option(label, code));
@@ -141,20 +143,6 @@ function link(text, href, className, route = false) {
   anchor.href = href;
   if (route) anchor.dataset.route = "";
   return anchor;
-}
-
-function translationButton(verb) {
-  const button = node("button", undefined, "icon-button translate-verb");
-  button.type = "button";
-  button.title = `Traducir ${verb}`;
-  button.setAttribute("aria-label", button.title);
-  button.setAttribute("aria-haspopup", "dialog");
-  const icon = node("span", undefined, "translate-icon");
-  icon.setAttribute("aria-hidden", "true");
-  icon.append(node("span", "A"), node("span", "文"));
-  button.append(icon);
-  button.addEventListener("click", () => openTranslation(verb));
-  return button;
 }
 
 function address({ query, pageNumber = 1, verb, sort }) {
@@ -518,6 +506,13 @@ if (supportsHelpPopover) {
 try {
   database = await openVerbDatabase(new URL("../verbs/manifest.json", import.meta.url));
   catalog = await openVerbSearch(database);
+  setupQuizDialog(document.getElementById("prueba"), document.getElementById("abrir-prueba"), {
+    database,
+    catalog,
+    translationButton,
+    formGroups: groups.map(({ title, matrices }) => [title, matrices ? matrices.flatMap(([, forms]) => forms) : formasNoPersonales]),
+    getPeople: () => personRows.map(([person]) => person).filter((person) => !detailView.classList.contains(`hide-${person}`)),
+  });
   const { source, frequencySource } = database;
   const conjugations = node("li");
   conjugations.append(link(source.title, source.url), ` de ${source.authors}, a partir de la base del conjugador del Molino de Ideas. `,

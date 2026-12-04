@@ -1,4 +1,5 @@
 import { attachClitic } from "./spanish-stress.mjs";
+import { answerSpelling, foldSpanishSpelling } from "./spanish-spelling.mjs";
 
 export const etiquetasDeFormas = Object.freeze({
   presente_indicativo: "Presente de indicativo",
@@ -94,10 +95,17 @@ function pronominalCommand(lemma, form, person) {
   return [attachClitic(form, clitics[person], person === "nosotros" && form.endsWith("s"))];
 }
 
+export class VerbDataError extends Error {}
+
 async function fetchJSON(fetchImpl, url) {
-  const response = await fetchImpl(url);
-  if (!response.ok) throw new Error(`Could not load verb data (${response.status}): ${url}`);
-  return response.json();
+  try {
+    const response = await fetchImpl(url);
+    if (!response.ok) throw new VerbDataError(`Could not load verb data (${response.status}): ${url}`);
+    return await response.json();
+  } catch (error) {
+    if (error instanceof VerbDataError) throw error;
+    throw new VerbDataError(`Could not read verb data: ${url}`, { cause: error });
+  }
 }
 
 /** Load the catalog index. Letter files are fetched on demand and cached for this instance. */
@@ -234,15 +242,12 @@ export async function openVerbDatabase(manifestUrl, fetchImpl = globalThis.fetch
   };
 }
 
-function withoutAcute(text) {
-  return text.normalize("NFD").replace(/\u0301/gu, "");
-}
-
-/** Accent mistakes receive their own result so a quiz can offer a second try. */
+/** Spelling-mark differences receive partial credit in the quiz. */
 export function gradeAnswer(answer, expected) {
-  const normalized = normalize(answer).replace(/^¡\s*|\s*!$/gu, "");
-  const forms = expected.map(normalize);
+  const normalized = answerSpelling(answer).toLowerCase();
+  const forms = expected.map((form) => answerSpelling(form).toLowerCase());
   if (forms.includes(normalized)) return "correct";
-  if (forms.some((form) => withoutAcute(form) === withoutAcute(normalized))) return "accent";
+  const folded = foldSpanishSpelling(normalized);
+  if (forms.some((form) => foldSpanishSpelling(form) === folded)) return "accent";
   return "incorrect";
 }

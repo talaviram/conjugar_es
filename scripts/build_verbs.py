@@ -207,7 +207,7 @@ def conjugation_regularity(lemma, entry, endings, has_mixed_senses):
 def write_search_index(output, verbs, mixed_senses):
     catalog = []
     buckets = defaultdict(lambda: defaultdict(list))
-    folding = {0x0301: None, 0x0308: None}
+    folding = str.maketrans("áéíóúüñ", "aeiouun")
     endings = regular_endings(verbs)
     for index, (lemma, entry) in enumerate(verbs.items()):
         regularity = conjugation_regularity(lemma, entry, endings, lemma in mixed_senses)
@@ -224,7 +224,7 @@ def write_search_index(output, verbs, mixed_senses):
                 for form in plural if isinstance(plural, list) else [plural]:
                     if form and form.endswith(("áis", "éis")):
                         words.add(form[:-2] + "s")
-        folded = {unicodedata.normalize("NFC", unicodedata.normalize("NFD", word).translate(folding)) for word in words}
+        folded = {unicodedata.normalize("NFC", word).translate(folding) for word in words}
         for word in folded:
             buckets[word[:2]][word].append(index)
     return {
