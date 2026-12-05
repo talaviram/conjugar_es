@@ -37,6 +37,7 @@ function closestCorrection(response, { verdict, answers }) {
 export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups, getPeople, translationButton, practiceHistory }) {
   const title = dialog.querySelector("#titulo-prueba");
   const setup = dialog.querySelector("#configurar-prueba");
+  const setupBody = setup.querySelector(".quiz-scroll");
   const options = dialog.querySelector("#opciones-prueba");
   const count = dialog.querySelector("#cantidad-prueba");
   const pool = dialog.querySelector("#grupo-prueba");
@@ -53,6 +54,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   const status = dialog.querySelector("#estado-prueba");
   const start = dialog.querySelector("#empezar-prueba");
   const questionForm = dialog.querySelector("#pregunta-prueba");
+  const questionBody = questionForm.querySelector(".quiz-question-body");
   const progress = dialog.querySelector("#progreso-prueba");
   const cue = dialog.querySelector("#verbo-prueba");
   const prompt = dialog.querySelector("#forma-prueba");
@@ -72,6 +74,9 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   const score = dialog.querySelector("#puntuacion-prueba");
   const repeat = dialog.querySelector("#repetir-prueba");
   const preferences = quizPreferences();
+  const fullScreenQuiz = window.matchMedia("(max-width: 40rem), (any-pointer: coarse)");
+  const viewport = window.visualViewport;
+  let viewportFrame = 0;
   let roundOptions;
   let questions = [];
   let pendingGrade;
@@ -80,6 +85,42 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   let hasShownVosotros = false;
   let revision = 0;
   let savedOptions;
+
+  function keepAnswerVisible() {
+    if (document.activeElement !== answer) return;
+    const body = questionBody.getBoundingClientRect();
+    const input = answer.getBoundingClientRect();
+    const gap = Math.min(8, Math.max(0, (body.height - input.height) / 2));
+    if (input.bottom > body.bottom - gap) questionBody.scrollTop += input.bottom - body.bottom + gap;
+    else if (input.top < body.top + gap) questionBody.scrollTop += input.top - body.top - gap;
+  }
+
+  function fitQuizToViewport() {
+    if (!dialog.open || !fullScreenQuiz.matches || !viewport) return;
+    dialog.style.setProperty("--quiz-top", `${viewport.offsetTop}px`);
+    dialog.style.setProperty("--quiz-left", `${viewport.offsetLeft}px`);
+    dialog.style.setProperty("--quiz-width", `${viewport.width}px`);
+    dialog.style.setProperty("--quiz-height", `${viewport.height}px`);
+    keepAnswerVisible();
+  }
+
+  function scheduleViewportFit() {
+    if (!dialog.open || !fullScreenQuiz.matches || viewportFrame) return;
+    viewportFrame = requestAnimationFrame(() => {
+      viewportFrame = 0;
+      fitQuizToViewport();
+    });
+  }
+
+  function focusAnswer() {
+    const preventScroll = fullScreenQuiz.matches && Boolean(viewport);
+    answer.focus({ preventScroll });
+    if (preventScroll) keepAnswerVisible();
+  }
+
+  viewport?.addEventListener("resize", scheduleViewportFit);
+  viewport?.addEventListener("scroll", scheduleViewportFit);
+  fullScreenQuiz.addEventListener("change", scheduleViewportFit);
 
   for (const size of quizSizes) count.add(new Option(size, size));
   for (const size of quizPools) pool.add(new Option(size === "all" ? "Todos" : `Top ${size}`, size));
@@ -180,6 +221,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     restoreOptions();
     showEditor(selectedForms().length === 0);
     updateOptions();
+    setupBody.scrollTop = 0;
   }
 
   function showQuestion() {
@@ -211,7 +253,8 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     feedback.textContent = "";
     check.textContent = "Comprobar";
     check.disabled = skip.disabled = false;
-    answer.focus();
+    questionBody.scrollTop = 0;
+    focusAnswer();
   }
 
   async function checkAnswer(question, response) {
@@ -301,6 +344,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     ++revision;
     showSetup();
     dialog.showModal();
+    fitQuizToViewport();
   });
   trigger.disabled = false;
 
@@ -407,7 +451,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     const response = answer.value.trim();
     if (!response) {
       feedback.textContent = "Escribe una respuesta.";
-      answer.focus();
+      focusAnswer();
       return;
     }
 
@@ -433,7 +477,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
       feedback.textContent = "No se pudo comprobar esa forma. Vuelve a intentarlo.";
       answer.readOnly = false;
       check.disabled = skip.disabled = false;
-      answer.focus();
+      focusAnswer();
       console.error(error);
     }
   });

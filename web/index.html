@@ -85,7 +85,7 @@
         </button>
       </div>
     </footer>
-    <dialog id="prueba" class="app-dialog" aria-labelledby="titulo-prueba">
+    <dialog id="prueba" class="app-dialog quiz-dialog" aria-labelledby="titulo-prueba">
       <header class="dialog-header">
         <h2 id="titulo-prueba" tabindex="-1" autofocus>Hacer una prueba</h2>
         <form method="dialog">
@@ -93,65 +93,69 @@
         </form>
       </header>
       <form id="configurar-prueba" class="quiz-form">
-        <fieldset id="opciones-prueba" class="quiz-options" aria-label="Opciones de la prueba">
-          <div class="quiz-grid">
-            <div>
-              <label for="cantidad-prueba">Número de verbos</label>
-              <div class="language-field"><select id="cantidad-prueba"></select></div>
+        <div class="quiz-scroll">
+          <fieldset id="opciones-prueba" class="quiz-options" aria-label="Opciones de la prueba">
+            <div class="quiz-grid">
+              <div>
+                <label for="cantidad-prueba">Número de verbos</label>
+                <div class="language-field"><select id="cantidad-prueba"></select></div>
+              </div>
+              <div>
+                <label for="grupo-prueba">Grupo de verbos</label>
+                <div class="language-field"><select id="grupo-prueba"></select></div>
+              </div>
             </div>
             <div>
-              <label for="grupo-prueba">Grupo de verbos</label>
-              <div class="language-field"><select id="grupo-prueba"></select></div>
+              <div class="quiz-range-header">
+                <label for="irregulares-prueba">Verbos irregulares</label>
+                <output id="porcentaje-prueba" for="irregulares-prueba">50%</output>
+              </div>
+              <input id="irregulares-prueba" type="range" min="0" max="100" value="50" step="1" aria-describedby="recuento-prueba">
+              <p id="recuento-prueba" class="quiz-status"></p>
             </div>
-          </div>
-          <div>
-            <div class="quiz-range-header">
-              <label for="irregulares-prueba">Verbos irregulares</label>
-              <output id="porcentaje-prueba" for="irregulares-prueba">50%</output>
+            <div>
+              <div class="quiz-range-header">
+                <label for="repaso-prueba">Verbos para repasar</label>
+                <output id="porcentaje-repaso-prueba" for="repaso-prueba">30%</output>
+              </div>
+              <input id="repaso-prueba" type="range" min="0" max="100" value="30" step="1" aria-describedby="recuento-repaso-prueba">
+              <p id="recuento-repaso-prueba" class="quiz-status"></p>
+              <label class="quiz-focus-option"><input id="priorizar-dificultades-prueba" type="checkbox" checked> Priorizar tiempos y personas difíciles</label>
             </div>
-            <input id="irregulares-prueba" type="range" min="0" max="100" value="50" step="1" aria-describedby="recuento-prueba">
-            <p id="recuento-prueba" class="quiz-status"></p>
-          </div>
-          <div>
-            <div class="quiz-range-header">
-              <label for="repaso-prueba">Verbos para repasar</label>
-              <output id="porcentaje-repaso-prueba" for="repaso-prueba">30%</output>
+            <div>
+              <label for="nivel-prueba">Nivel</label>
+              <div class="quiz-level">
+                <div class="language-field"><select id="nivel-prueba"></select></div>
+                <button id="editar-prueba" class="quiet" type="button" aria-expanded="false" aria-controls="formas-prueba">Editar</button>
+              </div>
             </div>
-            <input id="repaso-prueba" type="range" min="0" max="100" value="30" step="1" aria-describedby="recuento-repaso-prueba">
-            <p id="recuento-repaso-prueba" class="quiz-status"></p>
-            <label class="quiz-focus-option"><input id="priorizar-dificultades-prueba" type="checkbox" checked> Priorizar tiempos y personas difíciles</label>
-          </div>
-          <div>
-            <label for="nivel-prueba">Nivel</label>
-            <div class="quiz-level">
-              <div class="language-field"><select id="nivel-prueba"></select></div>
-              <button id="editar-prueba" class="quiet" type="button" aria-expanded="false" aria-controls="formas-prueba">Editar</button>
-            </div>
-          </div>
-          <div id="formas-prueba" class="quiz-forms" hidden></div>
-        </fieldset>
-        <div>
+            <div id="formas-prueba" class="quiz-forms" hidden></div>
+          </fieldset>
+        </div>
+        <div class="quiz-actions">
           <p id="estado-prueba" class="quiz-status" role="status"></p>
           <button id="empezar-prueba" class="primary-button quiz-action" type="submit">Empezar</button>
         </div>
       </form>
       <form id="pregunta-prueba" class="quiz-form" hidden>
-        <div>
-          <p id="progreso-prueba" class="quiz-status"></p>
-          <div class="quiz-verb-row"><p id="verbo-prueba" class="quiz-verb"></p></div>
-          <div class="help-label quiz-prompt">
-            <p id="forma-prueba"></p>
-            <button id="abrir-ayuda-forma-prueba" class="icon-button help-trigger" type="button" popovertarget="ayuda-forma-prueba">?</button>
+        <div class="quiz-scroll quiz-question-body">
+          <div>
+            <p id="progreso-prueba" class="quiz-status"></p>
+            <div class="quiz-verb-row"><p id="verbo-prueba" class="quiz-verb"></p></div>
+            <div class="help-label quiz-prompt">
+              <p id="forma-prueba"></p>
+              <button id="abrir-ayuda-forma-prueba" class="icon-button help-trigger" type="button" popovertarget="ayuda-forma-prueba">?</button>
+            </div>
+            <button id="saltar-persona-prueba" class="quiet quiz-skip" type="button" hidden></button>
+            <p id="estado-salto-prueba" class="quiz-status" role="status"></p>
           </div>
-          <button id="saltar-persona-prueba" class="quiet quiz-skip" type="button" hidden></button>
-          <p id="estado-salto-prueba" class="quiz-status" role="status"></p>
+          <div>
+            <label id="etiqueta-respuesta-prueba" for="respuesta-prueba">Tu respuesta</label>
+            <input id="respuesta-prueba" class="quiz-answer" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="go" required aria-describedby="progreso-prueba verbo-prueba forma-prueba">
+            <div id="respuesta-revisada-prueba" class="quiz-answer quiz-submitted-answer" role="group" aria-labelledby="etiqueta-respuesta-prueba" hidden></div>
+          </div>
         </div>
-        <div>
-          <label id="etiqueta-respuesta-prueba" for="respuesta-prueba">Tu respuesta</label>
-          <input id="respuesta-prueba" class="quiz-answer" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" required aria-describedby="progreso-prueba verbo-prueba forma-prueba">
-          <div id="respuesta-revisada-prueba" class="quiz-answer quiz-submitted-answer" role="group" aria-labelledby="etiqueta-respuesta-prueba" hidden></div>
-        </div>
-        <div>
+        <div class="quiz-actions">
           <p id="correccion-prueba" class="quiz-status" role="status"></p>
           <button id="comprobar-prueba" class="primary-button quiz-action" type="submit">Comprobar</button>
         </div>
