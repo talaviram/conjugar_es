@@ -43,7 +43,7 @@
                 <th scope="col" id="columna-verbo">Verbo</th>
                 <th scope="col" id="columna-coincidencia" class="match-column">Coincidencia</th>
                 <th scope="col" class="usage-column" aria-labelledby="uso-pronominal">
-                  <span class="column-help">
+                  <span class="help-label">
                     <span id="uso-pronominal">Uso pronominal</span>
                     <button id="abrir-ayuda-pronominal" class="icon-button help-trigger" type="button" popovertarget="ayuda-pronominal" aria-label="Qué significa uso pronominal">?</button>
                   </span>
@@ -139,7 +139,10 @@
         <div>
           <p id="progreso-prueba" class="quiz-status"></p>
           <div class="quiz-verb-row"><p id="verbo-prueba" class="quiz-verb"></p></div>
-          <p id="forma-prueba"></p>
+          <div class="help-label quiz-prompt">
+            <p id="forma-prueba"></p>
+            <button id="abrir-ayuda-forma-prueba" class="icon-button help-trigger" type="button" popovertarget="ayuda-forma-prueba">?</button>
+          </div>
           <button id="saltar-persona-prueba" class="quiet quiz-skip" type="button" hidden></button>
           <p id="estado-salto-prueba" class="quiz-status" role="status"></p>
         </div>
@@ -156,6 +159,14 @@
       <div id="resultado-prueba" class="quiz-form" hidden>
         <h3 id="puntuacion-prueba" tabindex="-1"></h3>
         <button id="repetir-prueba" class="primary-button quiz-action" type="button">Otra prueba</button>
+      </div>
+      <div id="ayuda-forma-prueba" class="help-popover" popover="auto" role="region" aria-labelledby="titulo-ayuda-forma-prueba">
+        <div class="help-header">
+          <h2 id="titulo-ayuda-forma-prueba"></h2>
+          <button type="button" class="icon-button close-dialog" popovertarget="ayuda-forma-prueba" popovertargetaction="hide" aria-label="Cerrar ayuda">×</button>
+        </div>
+        <p id="descripcion-ayuda-forma-prueba"></p>
+        <p id="ejemplo-ayuda-forma-prueba" class="help-example"></p>
       </div>
     </dialog>
     <dialog id="ajustes" class="app-dialog" aria-labelledby="titulo-ajustes">

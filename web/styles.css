@@ -69,8 +69,8 @@ tbody tr { border-top: 1px solid var(--line); }
 .catalog-table th.rank-column { width: 7rem; }
 .catalog-table .rank-column { text-align: right; font-variant-numeric: tabular-nums; }
 .catalog-table .compact-match { display: none; }
-.column-help { display: inline-flex; align-items: center; gap: .35rem; }
-.column-help > span { min-width: 0; }
+.help-label { display: inline-flex; align-items: center; gap: .35rem; }
+.help-label > :first-child { min-width: 0; }
 .catalog-table tbody tr:hover { background: #f5faf7; }
 .catalog-table td:first-child a { display: inline-block; max-width: 100%; font-weight: 690; text-decoration: none; }
 .catalog-table td:first-child a:hover { text-decoration: underline; }
@@ -109,11 +109,15 @@ tbody tr { border-top: 1px solid var(--line); }
 .icon-button { display: inline-grid; place-items: center; flex: none; width: 2rem; height: 2rem; padding: 0; border: 1px solid transparent; border-radius: .4rem; background: transparent; color: var(--accent); }
 .icon-button:hover { border-color: var(--line); background: var(--accent-soft); }
 .settings-button { width: 2.75rem; height: 2.75rem; font-size: 1.55rem; line-height: 1; }
-.column-help .help-trigger { width: 1.5rem; height: 1.5rem; border-color: #9cb8ad; border-radius: 50%; font-weight: 720; line-height: 1; }
+.help-label .help-trigger { width: 1.5rem; height: 1.5rem; border-color: #9cb8ad; border-radius: 50%; font-weight: 720; line-height: 1; }
 .help-popover { display: none; position: fixed; inset: auto; margin: 0; width: min(22rem, 100vw - 1.5rem); max-height: calc(100dvh - 1.5rem); padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--paper); color: inherit; box-shadow: 0 .55rem 2rem #142b252e; line-height: 1.45; overflow: auto; overflow-wrap: anywhere; }
-.help-popover:popover-open { display: block; }
+.help-popover:popover-open { display: block; visibility: hidden; }
+.help-popover:popover-open[data-positioned] { visibility: visible; }
 .help-header { display: flex; justify-content: space-between; align-items: center; gap: .6rem; margin-bottom: .45rem; }
 .help-header h2 { font-size: 1.1rem; }
+.help-example { margin-top: .55rem; color: var(--muted); font-style: italic; }
+.quiz-prompt { display: flex; }
+.quiz-prompt .help-trigger { width: 1.75rem; height: 1.75rem; }
 .help-popover dl { margin: .8rem 0 0; }
 .help-popover dt { margin-top: .55rem; font-weight: 680; }
 .help-popover dd { margin: .12rem 0 0; color: var(--muted); }

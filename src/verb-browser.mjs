@@ -1,4 +1,5 @@
 import { conjugationParts } from "./conjugation-highlights.mjs";
+import { setupHelpPopover } from "./help-popover.mjs";
 import { createPracticeHistory } from "./practice-history.mjs";
 import { setupPracticeSettings } from "./practice-settings.mjs";
 import { setupQuizDialog } from "./quiz-dialog.mjs";
@@ -47,10 +48,7 @@ const panel = document.getElementById("tabla-catalogo");
 const nameHeading = document.getElementById("columna-verbo");
 const matchesHeading = document.getElementById("columna-coincidencia");
 const rankHeading = document.getElementById("columna-ranking");
-const pronominalHelp = document.getElementById("ayuda-pronominal");
-const pronominalHelpButton = document.getElementById("abrir-ayuda-pronominal");
-const supportsHelpPopover = typeof pronominalHelp.hidePopover === "function";
-pronominalHelpButton.hidden = !supportsHelpPopover;
+const closePronominalHelp = setupHelpPopover(document.getElementById("ayuda-pronominal"), document.getElementById("abrir-ayuda-pronominal"));
 const rows = document.getElementById("verbos");
 const paging = document.getElementById("paginacion");
 const previous = document.getElementById("anterior");
@@ -181,28 +179,6 @@ function focusPage(element, focus) {
   if (!focus) return;
   element.tabIndex = -1;
   element.focus({ preventScroll: true });
-}
-
-function positionPronominalHelp() {
-  if (!pronominalHelp.matches(":popover-open")) return;
-  const { top, right, bottom } = pronominalHelpButton.getBoundingClientRect();
-  const { clientWidth, clientHeight } = document.documentElement;
-  if (bottom < 0 || top > clientHeight) {
-    pronominalHelp.hidePopover();
-    return;
-  }
-
-  const inset = 12;
-  const gap = 8;
-  const spaceAbove = top - gap - inset;
-  const spaceBelow = clientHeight - bottom - gap - inset;
-  const naturalHeight = pronominalHelp.scrollHeight + pronominalHelp.offsetHeight - pronominalHelp.clientHeight;
-  const opensAbove = spaceBelow < naturalHeight && spaceAbove > spaceBelow;
-  pronominalHelp.style.maxHeight = `${opensAbove ? spaceAbove : spaceBelow}px`;
-
-  const { offsetWidth, offsetHeight } = pronominalHelp;
-  pronominalHelp.style.left = `${Math.max(inset, Math.min(right - offsetWidth, clientWidth - offsetWidth - inset))}px`;
-  pronominalHelp.style.top = `${opensAbove ? top - offsetHeight - gap : bottom + gap}px`;
 }
 
 function showAnswers(cell, answers, query) {
@@ -458,7 +434,7 @@ async function showCatalog(current, version, focus) {
 function showRoute(focus = false) {
   if (!catalog) return;
   if (translationDialog.open) translationDialog.close();
-  if (supportsHelpPopover && pronominalHelp.matches(":popover-open")) pronominalHelp.hidePopover();
+  closePronominalHelp();
   clearTimeout(timer);
   const version = ++revision;
   const current = route();
@@ -502,11 +478,6 @@ document.addEventListener("click", (event) => {
   navigate(new URL(anchor.href));
 });
 window.addEventListener("popstate", () => showRoute());
-if (supportsHelpPopover) {
-  pronominalHelp.addEventListener("toggle", positionPronominalHelp);
-  window.addEventListener("resize", positionPronominalHelp);
-  window.addEventListener("scroll", positionPronominalHelp, { passive: true });
-}
 
 try {
   database = await openVerbDatabase(new URL("../verbs/manifest.json", import.meta.url));

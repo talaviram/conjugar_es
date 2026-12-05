@@ -1,3 +1,5 @@
+import { setupHelpPopover } from "./help-popover.mjs";
+import { quizFormHelp } from "./quiz-form-help.mjs";
 import { customQuizLevel, quizPreferences } from "./quiz-preferences.mjs";
 import { compareAnswerSpelling } from "./spanish-spelling.mjs";
 import { etiquetasDeFormas, gradeAnswer, VerbDataError } from "./verb-database.mjs";
@@ -54,6 +56,12 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   const progress = dialog.querySelector("#progreso-prueba");
   const cue = dialog.querySelector("#verbo-prueba");
   const prompt = dialog.querySelector("#forma-prueba");
+  const helpButton = dialog.querySelector("#abrir-ayuda-forma-prueba");
+  const helpPopover = dialog.querySelector("#ayuda-forma-prueba");
+  const helpTitle = helpPopover.querySelector("#titulo-ayuda-forma-prueba");
+  const helpDescription = helpPopover.querySelector("#descripcion-ayuda-forma-prueba");
+  const helpExample = helpPopover.querySelector("#ejemplo-ayuda-forma-prueba");
+  const closeHelp = setupHelpPopover(helpPopover, helpButton);
   const skip = dialog.querySelector("#saltar-persona-prueba");
   const skipStatus = dialog.querySelector("#estado-salto-prueba");
   const answer = dialog.querySelector("#respuesta-prueba");
@@ -164,6 +172,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   }
 
   function showSetup() {
+    closeHelp();
     setup.hidden = false;
     questionForm.hidden = true;
     result.hidden = true;
@@ -174,6 +183,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   }
 
   function showQuestion() {
+    closeHelp();
     const question = questions[index];
     setup.hidden = true;
     questionForm.hidden = false;
@@ -183,6 +193,11 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     cue.parentElement.replaceChildren(translationButton(shownVerb), cue);
     const form = etiquetasDeFormas[question.form];
     prompt.textContent = [question.cue ? "Escribe el infinitivo" : form, question.person].filter(Boolean).join(" · ");
+    const { description, example } = quizFormHelp(question.form, question.verb);
+    helpButton.setAttribute("aria-label", `Ayuda sobre ${form.toLowerCase()}`);
+    helpTitle.textContent = form;
+    helpDescription.textContent = description;
+    helpExample.textContent = example;
     const canSkip = question.person === "vos" || (question.person === "vosotros" && !hasShownVosotros);
     skip.hidden = !canSkip;
     skip.textContent = skip.hidden ? "" : `Saltar y evitar «${question.person}»`;
@@ -273,6 +288,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   }
   for (const event of ["input", "change"]) options.addEventListener(event, saveEditedOptions);
   dialog.addEventListener("close", () => {
+    closeHelp();
     if (!setup.hidden) storeOptions();
     savePendingGrade();
   });
@@ -379,6 +395,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
       if (index < questions.length) {
         showQuestion();
       } else {
+        closeHelp();
         questionForm.hidden = true;
         result.hidden = false;
         score.textContent = `${scoreFormat.format(points)} de ${questions.length} puntos`;
