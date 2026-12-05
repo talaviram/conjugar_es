@@ -1,7 +1,7 @@
 import { customQuizLevel, quizPreferences } from "./quiz-preferences.mjs";
 import { compareAnswerSpelling } from "./spanish-spelling.mjs";
 import { etiquetasDeFormas, gradeAnswer, VerbDataError } from "./verb-database.mjs";
-import { createQuiz, QuizPoolError, quizPools, quizPresets, quizSizes } from "./verb-quiz.mjs";
+import { createQuiz, QuizPoolError, quizPools, quizPresets, quizSizes, replaceQuizQuestions } from "./verb-quiz.mjs";
 
 const verdicts = {
   correct: { points: 1, mark: "✓", label: "Correcto. " },
@@ -54,6 +54,8 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   const progress = dialog.querySelector("#progreso-prueba");
   const cue = dialog.querySelector("#verbo-prueba");
   const prompt = dialog.querySelector("#forma-prueba");
+  const skip = dialog.querySelector("#saltar-persona-prueba");
+  const skipStatus = dialog.querySelector("#estado-salto-prueba");
   const answer = dialog.querySelector("#respuesta-prueba");
   const markedAnswer = dialog.querySelector("#respuesta-revisada-prueba");
   const feedback = dialog.querySelector("#correccion-prueba");
@@ -62,9 +64,12 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   const score = dialog.querySelector("#puntuacion-prueba");
   const repeat = dialog.querySelector("#repetir-prueba");
   const preferences = quizPreferences();
+  let roundOptions;
   let questions = [];
+  let pendingGrade;
   let index = 0;
   let points = 0;
+  let hasShownVosotros = false;
   let revision = 0;
   let savedOptions;
 
@@ -178,6 +183,11 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     cue.parentElement.replaceChildren(translationButton(shownVerb), cue);
     const form = etiquetasDeFormas[question.form];
     prompt.textContent = [question.cue ? "Escribe el infinitivo" : form, question.person].filter(Boolean).join(" · ");
+    const canSkip = question.person === "vos" || (question.person === "vosotros" && !hasShownVosotros);
+    skip.hidden = !canSkip;
+    skip.textContent = skip.hidden ? "" : `Saltar y evitar «${question.person}»`;
+    if (question.person === "vosotros") hasShownVosotros = true;
+    skipStatus.textContent = "";
     answer.value = "";
     answer.readOnly = false;
     answer.hidden = false;
@@ -185,7 +195,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     markedAnswer.textContent = "";
     feedback.textContent = "";
     check.textContent = "Comprobar";
-    check.disabled = false;
+    check.disabled = skip.disabled = false;
     answer.focus();
   }
 
@@ -234,6 +244,21 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     }
   }
 
+  function recordGrade({ question, verdict, changedLetters }) {
+    return practiceHistory.record(question, verdict, changedLetters);
+  }
+
+  function takePendingGrade() {
+    const grade = pendingGrade;
+    pendingGrade = undefined;
+    return grade;
+  }
+
+  function savePendingGrade() {
+    const grade = takePendingGrade();
+    if (grade) recordGrade(grade).catch(console.error);
+  }
+
   edit.addEventListener("click", () => showEditor(editor.hidden));
   function saveEditedOptions(event) {
     if (event.target === level && Object.hasOwn(quizPresets, level.value)) {
@@ -249,9 +274,11 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   for (const event of ["input", "change"]) options.addEventListener(event, saveEditedOptions);
   dialog.addEventListener("close", () => {
     if (!setup.hidden) storeOptions();
+    savePendingGrade();
   });
-  window.addEventListener("pagehide", () => {
+  window.addEventListener("pagehide", (event) => {
     if (dialog.open && !setup.hidden) storeOptions();
+    if (!event.persisted) savePendingGrade();
   });
 
   trigger.addEventListener("click", () => {
@@ -264,19 +291,19 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   setup.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (start.disabled) return;
-    const selected = storeOptions();
+    const selected = { ...storeOptions(), people: getPeople(), practice: practiceHistory.list() };
     const request = ++revision;
     start.disabled = true;
     options.disabled = true;
     status.textContent = "Preparando la prueba…";
     try {
-      const round = await createQuiz(database, catalog, {
-        ...selected, people: getPeople(), practice: practiceHistory.list(),
-      });
+      const round = await createQuiz(database, catalog, selected);
       if (!dialog.open || request !== revision) return;
+      roundOptions = selected;
       questions = round;
       index = 0;
       points = 0;
+      hasShownVosotros = false;
       showQuestion();
     } catch (error) {
       if (!dialog.open || request !== revision) return;
@@ -299,10 +326,55 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     }
   });
 
+  skip.addEventListener("click", async () => {
+    if (skip.hidden || skip.disabled) return;
+    const request = revision;
+    const { person } = questions[index];
+    const revisedOptions = { ...roundOptions, people: roundOptions.people.filter((entry) => entry !== person) };
+    const grade = takePendingGrade();
+    const wasReadOnly = answer.readOnly;
+    check.disabled = skip.disabled = answer.readOnly = true;
+    skipStatus.textContent = "Buscando otra pregunta…";
+    try {
+      const revised = await replaceQuizQuestions(database, catalog, questions, index, revisedOptions);
+      if (!dialog.open || request !== revision) return;
+      questions = revised;
+      roundOptions = revisedOptions;
+      showQuestion();
+      skipStatus.textContent = `Se omitirá «${person}» en esta prueba.`;
+    } catch (error) {
+      if (!dialog.open || request !== revision) return;
+      pendingGrade = grade;
+      answer.readOnly = wasReadOnly;
+      check.disabled = skip.disabled = false;
+      skipStatus.textContent = "No se pudo cambiar la pregunta. Vuelve a intentarlo.";
+      skip.focus();
+      console.error(error);
+    }
+  });
+
   questionForm.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (check.disabled) return;
+    const request = revision;
     if (answer.readOnly) {
+      const grade = takePendingGrade();
+      if (grade) {
+        check.disabled = skip.disabled = true;
+        try {
+          await recordGrade(grade);
+          if (!dialog.open || request !== revision) return;
+          points += verdicts[grade.verdict].points;
+        } catch (error) {
+          if (!dialog.open || request !== revision) return;
+          pendingGrade = grade;
+          check.disabled = skip.disabled = false;
+          skipStatus.textContent = "No se pudo guardar la respuesta. Vuelve a intentarlo.";
+          check.focus();
+          console.error(error);
+          return;
+        }
+      }
       index += 1;
       if (index < questions.length) {
         showQuestion();
@@ -322,26 +394,28 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
       return;
     }
 
-    const request = revision;
     const question = questions[index];
-    check.disabled = true;
-    answer.readOnly = true;
+    check.disabled = skip.disabled = answer.readOnly = true;
     try {
       const result = await checkAnswer(question, response);
       if (!dialog.open || request !== revision) return;
       const closest = result.verdict === "correct" ? null : closestCorrection(response, result);
-      await practiceHistory.record(question, result.verdict, closest?.corrections.size);
-      if (!dialog.open || request !== revision) return;
+      const grade = { question, verdict: result.verdict, changedLetters: closest?.corrections.size };
+      if (!skip.hidden) pendingGrade = grade;
+      else {
+        await recordGrade(grade);
+        if (!dialog.open || request !== revision) return;
+        points += verdicts[grade.verdict].points;
+      }
       showVerdict(response, result, closest);
-      points += verdicts[result.verdict].points;
       check.textContent = index + 1 === questions.length ? "Ver resultado" : "Siguiente";
-      check.disabled = false;
+      check.disabled = skip.disabled = false;
       check.focus();
     } catch (error) {
       if (!dialog.open || request !== revision) return;
       feedback.textContent = "No se pudo comprobar esa forma. Vuelve a intentarlo.";
       answer.readOnly = false;
-      check.disabled = false;
+      check.disabled = skip.disabled = false;
       answer.focus();
       console.error(error);
     }

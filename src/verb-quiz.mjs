@@ -1,5 +1,5 @@
 import { comparePracticeRank, rankPracticeContexts } from "./practice-history.mjs";
-import { etiquetasDeFormas, formasNoPersonales } from "./verb-database.mjs";
+import { etiquetasDeFormas, formasNoPersonales, VerbDataError } from "./verb-database.mjs";
 
 const a1 = ["presente_indicativo", "infinitivo", "participio"];
 const a2 = [...a1, "preterito_imperfecto_indicativo", "preterito_perfecto_simple",
@@ -102,6 +102,16 @@ async function collectQuestions(entries, count, makeQuestion) {
   return questions;
 }
 
+async function quizEntries(database, catalog, pool) {
+  if (pool === "all") return catalog.entries;
+  const [ranked, counts] = await Promise.all([catalog.search("", { sort: "frequency" }), database.verbFrequencies()]);
+  return ranked.filter(({ lemma }) => Object.hasOwn(counts, lemma)).slice(0, pool);
+}
+
+function isIrregular({ regularity }) {
+  return regularity === "irregular" || regularity === "mixed";
+}
+
 export async function createQuiz(database, catalog, {
   count, level = "A1", forms = quizPresets[level], pool = "all", irregularPercent = 50,
   reviewPercent = 0, practice = [], prioritizeWeakForms = true, people = defaultPeople, random = Math.random,
@@ -113,14 +123,9 @@ export async function createQuiz(database, catalog, {
     throw new RangeError("Invalid quiz options");
   }
 
-  let entries = catalog.entries;
-  if (pool !== "all") {
-    const [ranked, counts] = await Promise.all([catalog.search("", { sort: "frequency" }), database.verbFrequencies()]);
-    entries = ranked.filter(({ lemma }) => Object.hasOwn(counts, lemma)).slice(0, pool);
-  }
-
+  const entries = await quizEntries(database, catalog, pool);
   const regular = entries.filter(({ regularity }) => regularity === "regular");
-  const irregular = entries.filter(({ regularity }) => regularity === "irregular" || regularity === "mixed");
+  const irregular = entries.filter(isIrregular);
   const irregularCount = Math.round(count * irregularPercent / 100);
   const groups = [
     { entries: regular, slots: count - irregularCount, kind: "regular" },
@@ -157,4 +162,46 @@ export async function createQuiz(database, catalog, {
     return [...review, ...newQuestions.slice(0, slots - review.length)];
   });
   return shuffled(questions, random);
+}
+
+export async function replaceQuizQuestions(database, catalog, questions, index, {
+  forms, people, pool = "all", practice = [], prioritizeWeakForms = true, random = Math.random,
+}) {
+  const entries = await quizEntries(database, catalog, pool);
+  const byName = new Map(entries.map((entry) => [entry.name, entry]));
+  const used = new Set(questions.map(({ verb }) => verb));
+  const unused = shuffled(entries.filter(({ name }) => !used.has(name)), random);
+  const history = new Map(practice.map((entry) => [entry.verb, entry]));
+  const focus = practiceFocus(practice, forms, people, random, prioritizeWeakForms);
+  const prepared = new Map();
+  function makeQuestion({ name }) {
+    if (!prepared.has(name)) prepared.set(name, questionFor(database, name, forms, people, random, focus(history.get(name))));
+    return prepared.get(name);
+  }
+
+  const revised = [...questions];
+  for (let position = index; position < questions.length; position++) {
+    const original = questions[position];
+    if (peopleFor(original.form, people).includes(original.person)) continue;
+
+    const entry = byName.get(original.verb);
+    const review = history.has(original.verb);
+    const candidates = unused.filter((candidate) => !used.has(candidate.name) && isIrregular(candidate) === isIrregular(entry));
+    const preferred = candidates.filter(({ name }) => history.has(name) === review);
+    const other = candidates.filter(({ name }) => history.has(name) !== review);
+    let replacement;
+    try {
+      [replacement] = await collectQuestions([...preferred, ...other], 1, makeQuestion);
+    } catch (error) {
+      if (!(error instanceof VerbDataError)) throw error;
+      // The original verb is already loaded and can still be asked with a different pronoun offline.
+      replacement = await makeQuestion(entry);
+      if (!replacement) throw error;
+    }
+    replacement ??= await makeQuestion(entry);
+    if (!replacement) throw new RangeError(`No replacement available for ${original.verb}`);
+    revised[position] = replacement;
+    used.add(replacement.verb);
+  }
+  return revised;
 }

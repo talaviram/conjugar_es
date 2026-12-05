@@ -181,6 +181,7 @@ tbody tr { border-top: 1px solid var(--line); }
 .quiz-correction { margin-inline-start: .4rem; font-weight: 680; }
 .quiz-letter-change { font-weight: 750; text-decoration: underline; text-underline-offset: .15em; }
 .quiz-action { width: 100%; min-height: 2.75rem; }
+.quiz-skip { min-height: 2.75rem; }
 .quiz-verb { margin-block: .2rem; font-size: 1.65rem; font-weight: 740; }
 .quiz-answer { width: 100%; min-height: 2.75rem; padding: .5rem .75rem; border: 1px solid #aebfb7; border-radius: .45rem; background: var(--paper); color: inherit; }
 .quiz-submitted-answer { align-content: center; }
