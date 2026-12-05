@@ -64,7 +64,7 @@ The extracted verb counts and the build’s catalog frequency file are distribut
 
 ## Quiz API
 
-Open **Hacer una prueba** in the footer to configure a round. The quiz uses the browser’s verb data for question generation and grading. The **vos** and **vosotros** switches in settings also apply to quiz prompts. Answers that differ from an accepted form only in accents, diaereses, or `n` versus `ñ` earn half a point.
+Open **Hacer una prueba** in the footer to configure a round. The quiz dialog starts with the Top 50 group and remembers your choices, including custom forms, in the current browser. The quiz uses the browser’s verb data for question generation and grading. The **vos** and **vosotros** switches in settings also apply to quiz prompts. Answers that differ from an accepted form only in accents, diaereses, or `n` versus `ñ` earn half a point.
 
 ```js
 import { createQuiz } from "./src/verb-quiz.mjs";
@@ -79,7 +79,7 @@ const questions = await createQuiz(database, catalog, {
 });
 ```
 
-The quiz generates one question per distinct verb and returns all accepted answers for each question. `count` accepts 10, 20, or 30. Use `pool` to draw from the top 50, 100, or 200 verbs by CORPES rank, or pass `"all"` for the whole catalog. `irregularPercent` ranges from 0 to 100 and rounds to the nearest whole verb. Mixed regular and irregular paradigms count toward the irregular quota. An infeasible combination raises a `RangeError`. The defaults are A1, the whole catalog, and 50% irregular verbs.
+The quiz generates one question per distinct verb and returns all accepted answers for each question. `count` accepts 10, 20, or 30. Use `pool` to draw from the top 50, 100, or 200 verbs by CORPES rank, or pass `"all"` for the whole catalog. `irregularPercent` ranges from 0 to 100 and rounds to the nearest whole verb. Mixed regular and irregular paradigms count toward the irregular quota. An infeasible combination raises a `RangeError`. The generator defaults to A1, the whole catalog, and 50% irregular verbs.
 
 The browser saves difficulty by verb and by form and person. An incorrect submission adds one difficulty point. A spelling-mark-only error adds 0.25 for one changed letter or 0.5 for several. A correct answer removes one point, and the verb leaves the list at zero. Open **Ajustes → Práctica** to review, remove, or reset this history.
 

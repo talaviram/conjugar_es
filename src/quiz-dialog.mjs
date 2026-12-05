@@ -1,3 +1,4 @@
+import { customQuizLevel, quizPreferences } from "./quiz-preferences.mjs";
 import { compareAnswerSpelling } from "./spanish-spelling.mjs";
 import { etiquetasDeFormas, gradeAnswer, VerbDataError } from "./verb-database.mjs";
 import { createQuiz, QuizPoolError, quizPools, quizPresets, quizSizes } from "./verb-quiz.mjs";
@@ -60,16 +61,17 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   const result = dialog.querySelector("#resultado-prueba");
   const score = dialog.querySelector("#puntuacion-prueba");
   const repeat = dialog.querySelector("#repetir-prueba");
+  const preferences = quizPreferences();
   let questions = [];
   let index = 0;
   let points = 0;
   let revision = 0;
+  let savedOptions;
 
   for (const size of quizSizes) count.add(new Option(size, size));
   for (const size of quizPools) pool.add(new Option(size === "all" ? "Todos" : `Top ${size}`, size));
-  pool.value = "all";
   for (const name of Object.keys(quizPresets)) level.add(new Option(name, name));
-  const custom = new Option("Personalizado", "personalizado");
+  const custom = new Option("Personalizado", customQuizLevel);
   custom.disabled = true;
   custom.hidden = true;
   level.add(custom);
@@ -96,6 +98,45 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     return choices.filter((choice) => choice.checked).map((choice) => choice.value);
   }
 
+  function quizOptions() {
+    return {
+      count: Number(count.value),
+      pool: pool.value === "all" ? pool.value : Number(pool.value),
+      level: level.value,
+      forms: selectedForms(),
+      irregularPercent: Number(percent.value),
+      reviewPercent: Number(review.value),
+      prioritizeWeakForms: focusWeakForms.checked,
+    };
+  }
+
+  function storeOptions() {
+    const selected = quizOptions();
+    const snapshot = JSON.stringify(selected);
+    if (snapshot !== savedOptions) {
+      preferences.save(selected);
+      savedOptions = snapshot;
+    }
+    return selected;
+  }
+
+  function selectForms(forms) {
+    for (const choice of choices) choice.checked = forms.includes(choice.value);
+  }
+
+  function restoreOptions() {
+    const saved = preferences.read();
+    count.value = saved.count;
+    pool.value = saved.pool;
+    custom.hidden = saved.level !== customQuizLevel;
+    level.value = saved.level;
+    percent.value = saved.irregularPercent;
+    review.value = saved.reviewPercent;
+    focusWeakForms.checked = saved.prioritizeWeakForms;
+    selectForms(saved.forms);
+    savedOptions = JSON.stringify(quizOptions());
+  }
+
   function updateOptions() {
     percentLabel.value = `${percent.value}%`;
     percent.setAttribute("aria-valuetext", percentLabel.value);
@@ -111,13 +152,6 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     status.textContent = start.disabled ? "Elige al menos un tiempo o una forma." : "";
   }
 
-  function applyPreset() {
-    const forms = quizPresets[level.value];
-    for (const choice of choices) choice.checked = forms.includes(choice.value);
-    custom.hidden = true;
-    updateOptions();
-  }
-
   function showEditor(open) {
     editor.hidden = !open;
     edit.setAttribute("aria-expanded", open);
@@ -129,7 +163,8 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     questionForm.hidden = true;
     result.hidden = true;
     options.disabled = false;
-    showEditor(false);
+    restoreOptions();
+    showEditor(selectedForms().length === 0);
     updateOptions();
   }
 
@@ -200,15 +235,24 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   }
 
   edit.addEventListener("click", () => showEditor(editor.hidden));
-  for (const control of [count, pool]) control.addEventListener("change", updateOptions);
-  for (const slider of [percent, review]) slider.addEventListener("input", updateOptions);
-  level.addEventListener("change", applyPreset);
-  editor.addEventListener("change", () => {
-    custom.hidden = false;
-    level.value = custom.value;
+  function saveEditedOptions(event) {
+    if (event.target === level && Object.hasOwn(quizPresets, level.value)) {
+      selectForms(quizPresets[level.value]);
+      custom.hidden = true;
+    } else if (editor.contains(event.target)) {
+      custom.hidden = false;
+      level.value = custom.value;
+    }
+    storeOptions();
     updateOptions();
+  }
+  for (const event of ["input", "change"]) options.addEventListener(event, saveEditedOptions);
+  dialog.addEventListener("close", () => {
+    if (!setup.hidden) storeOptions();
   });
-  applyPreset();
+  window.addEventListener("pagehide", () => {
+    if (dialog.open && !setup.hidden) storeOptions();
+  });
 
   trigger.addEventListener("click", () => {
     ++revision;
@@ -220,16 +264,14 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   setup.addEventListener("submit", async (event) => {
     event.preventDefault();
     if (start.disabled) return;
+    const selected = storeOptions();
     const request = ++revision;
     start.disabled = true;
     options.disabled = true;
     status.textContent = "Preparando la prueba…";
     try {
       const round = await createQuiz(database, catalog, {
-        count: Number(count.value), forms: selectedForms(),
-        pool: pool.value === "all" ? pool.value : Number(pool.value),
-        irregularPercent: Number(percent.value), people: getPeople(),
-        reviewPercent: Number(review.value), practice: practiceHistory.list(), prioritizeWeakForms: focusWeakForms.checked,
+        ...selected, people: getPeople(), practice: practiceHistory.list(),
       });
       if (!dialog.open || request !== revision) return;
       questions = round;
