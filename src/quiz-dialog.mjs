@@ -3,7 +3,7 @@ import { quizFormHelp } from "./quiz-form-help.mjs";
 import { customQuizLevel, quizPreferences } from "./quiz-preferences.mjs";
 import { compareAnswerSpelling } from "./spanish-spelling.mjs";
 import { etiquetasDeFormas, gradeAnswer, VerbDataError } from "./verb-database.mjs";
-import { createQuiz, QuizPoolError, quizPools, quizPresets, quizSizes, replaceQuizQuestions } from "./verb-quiz.mjs";
+import { createQuiz, quizFormWeight, QuizPoolError, quizPools, quizPresets, quizSizes, replaceQuizQuestions } from "./verb-quiz.mjs";
 
 const verdicts = {
   correct: { points: 1, mark: "✓", label: "Correcto. " },
@@ -11,6 +11,7 @@ const verdicts = {
   incorrect: { points: 0, mark: "×", label: "Respuesta incorrecta. " },
 };
 const scoreFormat = new Intl.NumberFormat("es");
+const chanceFormat = new Intl.NumberFormat("es", { style: "percent", maximumFractionDigits: 2 });
 
 function showSpelling(element, letters, changes) {
   for (const [index, letter] of letters.entries()) {
@@ -137,19 +138,34 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     heading.textContent = title;
     group.append(heading);
     for (const form of forms) {
+      const name = etiquetasDeFormas[form];
       const label = document.createElement("label");
       const checkbox = document.createElement("input");
       checkbox.type = "checkbox";
       checkbox.value = form;
-      label.append(checkbox, etiquetasDeFormas[form]);
-      group.append(label);
-      choices.push(checkbox);
+      label.append(checkbox, name);
+
+      const frequency = document.createElement("div");
+      frequency.className = "quiz-form-frequency";
+      const weight = document.createElement("input");
+      weight.type = "range";
+      weight.min = "1";
+      weight.max = "100";
+      weight.id = `frecuencia-prueba-${form}`;
+      weight.setAttribute("aria-label", `Frecuencia de ${name.toLowerCase()}`);
+      weight.setAttribute("aria-describedby", "ayuda-frecuencias-prueba");
+      const chance = document.createElement("output");
+      chance.setAttribute("for", weight.id);
+      chance.setAttribute("aria-live", "off");
+      frequency.append(weight, chance);
+      group.append(label, frequency);
+      choices.push({ form, checkbox, weight, frequency, chance });
     }
     editor.append(group);
   }
 
   function selectedForms() {
-    return choices.filter((choice) => choice.checked).map((choice) => choice.value);
+    return choices.filter(({ checkbox }) => checkbox.checked).map(({ form }) => form);
   }
 
   function quizOptions() {
@@ -158,6 +174,8 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
       pool: pool.value === "all" ? pool.value : Number(pool.value),
       level: level.value,
       forms: selectedForms(),
+      formWeights: Object.fromEntries(choices.filter(({ form, weight }) => weight.valueAsNumber !== quizFormWeight(form))
+        .map(({ form, weight }) => [form, weight.valueAsNumber])),
       irregularPercent: Number(percent.value),
       reviewPercent: Number(review.value),
       prioritizeWeakForms: focusWeakForms.checked,
@@ -175,7 +193,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   }
 
   function selectForms(forms) {
-    for (const choice of choices) choice.checked = forms.includes(choice.value);
+    for (const { form, checkbox } of choices) checkbox.checked = forms.includes(form);
   }
 
   function restoreOptions() {
@@ -188,10 +206,22 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     review.value = saved.reviewPercent;
     focusWeakForms.checked = saved.prioritizeWeakForms;
     selectForms(saved.forms);
+    for (const { form, weight } of choices) weight.value = quizFormWeight(form, saved.formWeights);
     savedOptions = JSON.stringify(quizOptions());
   }
 
+  function updateFormChances() {
+    const total = choices.reduce((sum, { checkbox, weight }) => sum + (checkbox.checked ? weight.valueAsNumber : 0), 0);
+    for (const { checkbox, weight, frequency, chance } of choices) {
+      frequency.hidden = !checkbox.checked;
+      if (!checkbox.checked) continue;
+      chance.value = chanceFormat.format(weight.valueAsNumber / total);
+      weight.setAttribute("aria-valuetext", chance.value);
+    }
+  }
+
   function updateOptions() {
+    updateFormChances();
     percentLabel.value = `${percent.value}%`;
     percent.setAttribute("aria-valuetext", percentLabel.value);
     const irregulars = Math.round(Number(count.value) * Number(percent.value) / 100);
@@ -322,7 +352,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
     if (event.target === level && Object.hasOwn(quizPresets, level.value)) {
       selectForms(quizPresets[level.value]);
       custom.hidden = true;
-    } else if (editor.contains(event.target)) {
+    } else if (event.target.type === "checkbox" && editor.contains(event.target)) {
       custom.hidden = false;
       level.value = custom.value;
     }

@@ -33,6 +33,17 @@ export class QuizPoolError extends RangeError {
 
 const defaultPeople = ["yo", "tú", "vos", "él", "nosotros", "vosotros", "ellos"];
 const commandPeople = { él: "usted", ellos: "ustedes" };
+const simpleNonPersonalForms = new Set(["infinitivo", "gerundio", "participio"]);
+
+export function validQuizFormWeight(weight) {
+  return Number.isInteger(weight) && weight >= 1 && weight <= 100;
+}
+
+export function quizFormWeight(form, weights) {
+  const weight = weights?.[form];
+  if (validQuizFormWeight(weight)) return weight;
+  return simpleNonPersonalForms.has(form) ? 10 : 50;
+}
 
 function shuffled(values, random) {
   const items = [...values];
@@ -41,6 +52,19 @@ function shuffled(values, random) {
     [items[index], items[other]] = [items[other], items[index]];
   }
   return items;
+}
+
+function* weightedFormOrder(choices, random) {
+  const remaining = [...choices];
+  let total = remaining.reduce((sum, { weight }) => sum + weight, 0);
+  while (remaining.length > 1) {
+    let draw = random() * total;
+    const index = remaining.findIndex(({ weight }) => (draw -= weight) < 0);
+    const [{ form, weight }] = remaining.splice(index, 1);
+    total -= weight;
+    yield form;
+  }
+  if (remaining.length) yield remaining[0].form;
 }
 
 function peopleFor(form, people) {
@@ -59,12 +83,12 @@ async function questionAt(database, verb, form, person) {
   return cue ? { verb, form, person, answers, cue } : null;
 }
 
-async function questionFor(database, verb, forms, people, random, preferred) {
+async function questionFor(database, verb, choices, people, random, preferred) {
   for (const { form, person } of preferred) {
     const question = await questionAt(database, verb, form, person);
     if (question) return question;
   }
-  for (const form of shuffled(forms, random)) {
+  for (const form of weightedFormOrder(choices, random)) {
     for (const person of shuffled(peopleFor(form, people), random)) {
       const question = await questionAt(database, verb, form, person);
       if (question) return question;
@@ -113,7 +137,7 @@ function isIrregular({ regularity }) {
 }
 
 export async function createQuiz(database, catalog, {
-  count, level = "A1", forms = quizPresets[level], pool = "all", irregularPercent = 50,
+  count, level = "A1", forms = quizPresets[level], formWeights, pool = "all", irregularPercent = 50,
   reviewPercent = 0, practice = [], prioritizeWeakForms = true, people = defaultPeople, random = Math.random,
 }) {
   if (!quizSizes.includes(count) || !quizPools.includes(pool) ||
@@ -134,7 +158,8 @@ export async function createQuiz(database, catalog, {
   const history = new Map(practice.map((entry) => [entry.verb, entry]));
   const reviewTarget = Math.round(count * reviewPercent / 100);
   const focus = practiceFocus(practice, forms, people, random, prioritizeWeakForms);
-  const makeQuestion = ({ name }) => questionFor(database, name, forms, people, random, focus(history.get(name)));
+  const choices = forms.map((form) => ({ form, weight: quizFormWeight(form, formWeights) }));
+  const makeQuestion = ({ name }) => questionFor(database, name, choices, people, random, focus(history.get(name)));
   const compareVerbs = (first, second) => comparePracticeRank(history.get(first), history.get(second));
 
   const candidates = await Promise.all(groups.map(async ({ entries, slots, kind }) => {
@@ -165,7 +190,7 @@ export async function createQuiz(database, catalog, {
 }
 
 export async function replaceQuizQuestions(database, catalog, questions, index, {
-  forms, people, pool = "all", practice = [], prioritizeWeakForms = true, random = Math.random,
+  forms, formWeights, people, pool = "all", practice = [], prioritizeWeakForms = true, random = Math.random,
 }) {
   const entries = await quizEntries(database, catalog, pool);
   const byName = new Map(entries.map((entry) => [entry.name, entry]));
@@ -173,9 +198,10 @@ export async function replaceQuizQuestions(database, catalog, questions, index, 
   const unused = shuffled(entries.filter(({ name }) => !used.has(name)), random);
   const history = new Map(practice.map((entry) => [entry.verb, entry]));
   const focus = practiceFocus(practice, forms, people, random, prioritizeWeakForms);
+  const choices = forms.map((form) => ({ form, weight: quizFormWeight(form, formWeights) }));
   const prepared = new Map();
   function makeQuestion({ name }) {
-    if (!prepared.has(name)) prepared.set(name, questionFor(database, name, forms, people, random, focus(history.get(name))));
+    if (!prepared.has(name)) prepared.set(name, questionFor(database, name, choices, people, random, focus(history.get(name))));
     return prepared.get(name);
   }
 

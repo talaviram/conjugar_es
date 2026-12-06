@@ -51,7 +51,10 @@ const regular = Array.from({ length: 10 }, (_, index) => ({ name: `r${index}`, r
 const irregular = Array.from({ length: 10 }, (_, index) => ({ name: `i${index}`, regularity: "irregular" }));
 const catalog = { entries: [...regular, ...irregular] };
 const database = { forms: async (verb) => verb === "r0" ? [] : ["forma"] };
-const opts = { count: 10, irregularPercent: 40, forms: [weak.form, present.form], people: ["vosotros", "yo"], random: () => 0.4 };
+const opts = {
+  count: 10, irregularPercent: 40, forms: [weak.form, present.form], formWeights: { [weak.form]: 1, [present.form]: 100 },
+  people: ["vosotros", "yo"], random: () => 0.4,
+};
 
 function progress(verb, score) {
   return { verb, score, contexts: [{ ...weak, score }] };

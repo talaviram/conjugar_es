@@ -4,7 +4,7 @@ import { customQuizLevel, quizPreferences } from "../src/quiz-preferences.mjs";
 import { quizPresets } from "../src/verb-quiz.mjs";
 
 const defaults = {
-  count: 10, pool: 50, level: "A1", forms: quizPresets.A1,
+  count: 10, pool: 50, level: "A1", forms: quizPresets.A1, formWeights: {},
   irregularPercent: 50, reviewPercent: 30, prioritizeWeakForms: true,
 };
 
@@ -19,6 +19,7 @@ test("quiz preferences default to Top 50 and remember a named preset and all opt
 
   const last = {
     count: 20, pool: "all", level: "B2.1", forms: quizPresets["B2.1"],
+    formWeights: { presente_indicativo: 75, infinitivo_compuesto: 25 },
     irregularPercent: 0, reviewPercent: 100, prioritizeWeakForms: false,
   };
   quizPreferences(storage).save(last);
@@ -30,10 +31,12 @@ test("quiz preferences keep valid custom forms and fall back for stale or corrup
   const saved = {
     count: 99, pool: 200, level: customQuizLevel,
     forms: ["preterito_anterior", "removed-form", "preterito_anterior", "participio"],
+    formWeights: { preterito_anterior: 1, participio: 0, gerundio: 101, "removed-form": 30 },
     irregularPercent: -1, reviewPercent: 25, prioritizeWeakForms: false,
   };
   assert.deepEqual(quizPreferences(memoryStorage(JSON.stringify(saved))).read(), {
     ...defaults, pool: 200, level: customQuizLevel, forms: ["preterito_anterior", "participio"],
+    formWeights: { preterito_anterior: 1 },
     reviewPercent: 25, prioritizeWeakForms: false,
   });
   const storage = memoryStorage(JSON.stringify({ level: customQuizLevel, forms: ["removed-form"] }));

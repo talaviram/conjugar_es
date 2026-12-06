@@ -1,5 +1,5 @@
 import { etiquetasDeFormas } from "./verb-database.mjs";
-import { quizPools, quizPresets, quizSizes } from "./verb-quiz.mjs";
+import { quizPools, quizPresets, quizSizes, validQuizFormWeight } from "./verb-quiz.mjs";
 
 const storageKey = "conjugar.quizPreferences";
 export const customQuizLevel = "personalizado";
@@ -21,6 +21,8 @@ function validOptions(saved) {
     pool: quizPools.includes(saved.pool) ? saved.pool : 50,
     level,
     forms: level === customQuizLevel ? customForms : quizPresets[level],
+    formWeights: Object.fromEntries(Object.entries(saved.formWeights ?? {}).filter(([form, weight]) =>
+      Object.hasOwn(etiquetasDeFormas, form) && validQuizFormWeight(weight))),
     irregularPercent: percentage(saved.irregularPercent, 50),
     reviewPercent: percentage(saved.reviewPercent, 30),
     prioritizeWeakForms: typeof saved.prioritizeWeakForms === "boolean" ? saved.prioritizeWeakForms : true,
