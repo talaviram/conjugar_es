@@ -4,8 +4,13 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="description" content="Busca un verbo del español y consulta todas sus conjugaciones.">
+    <meta name="theme-color" content="#a51d35">
     <title>Conjugar · Verbos del español</title>
+    <link rel="manifest" href="./app.webmanifest">
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/conjugar-192.png">
+    <link rel="apple-touch-icon" href="./icons/conjugar-180.png">
     <link rel="stylesheet" href="./styles.css">
+    <script type="module" src="./src/offline.mjs"></script>
     <script type="module" src="./src/verb-browser.mjs"></script>
   </head>
   <body>
@@ -213,6 +218,7 @@
       <div id="ajustes-acerca" class="settings-credits" role="tabpanel" aria-labelledby="pestana-acerca" hidden>
         <h3>Fuentes y licencias</h3>
         <ul id="fuentes"></ul>
+        <p id="estado-sin-conexion" class="offline-status" role="status" hidden></p>
       </div>
     </dialog>
     <dialog id="traduccion" class="app-dialog" aria-labelledby="titulo-traduccion">

@@ -1,24 +1,33 @@
-# Spanish verb database
+# Conjugar
 
-This database provides Spanish conjugations and answer checking for a practice app. The build uses a checked-in, checksum-verified source snapshot. Use Python 3 and Node.js 22 or later. The build and tests use only standard libraries, so a fresh checkout can run the commands below without installing dependencies.
+I asked Codex to help me build Conjugar because I wanted a simple way to practice Spanish verb conjugations. Some of the apps I found were paid, covered fewer forms than I wanted, or were unavailable in my region. Conjugar is for learners who want to practice entirely in Spanish.
+
+Search by infinitive or conjugated form, browse conjugation tables, and take quizzes that focus on the forms you find difficult.
+
+## Install and use offline
+
+Open Conjugar in a modern browser. On browsers that support installation, look for **Install app** in the browser menu. On an iPhone or iPad, open Conjugar in Safari and select **Share → Add to Home Screen**. [Browser installation guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable#installation_from_the_web)
+
+Keep the app open on your first online visit while it downloads the verb data. When **Ajustes → Acerca de** shows **Conjugar está listo para usarse sin conexión**, you can search the full catalog, look up conjugations, and take quizzes offline. Automatic translation requires an internet connection. Conjugar sends the selected infinitive to MyMemory and saves your chosen target language in the browser. [MyMemory API](https://mymemory.translated.net/doc/spec.php)
+
+## Run locally
+
+Use Python 3 and Node.js 22 or later. The build verifies the checked-in source snapshots and uses only standard libraries.
 
 ```sh
-npm run build:data
-npm test
+npm run dev
 ```
 
-Run `npm run dev` to build and serve the verb browser at `http://127.0.0.1:4173/`. The catalog includes fuzzy infinitive search and exact conjugated-form lookup with optional accents. Selecting a verb opens its Spanish conjugation tables. `npm run build` assembles the static site in `dist/`.
+`npm run dev` serves the app at `http://127.0.0.1:4173/`. `npm run build` assembles the static site and its offline cache inventory in `dist/`.
 
-The translate icon sends the selected infinitive to MyMemory and saves the chosen target language in the browser. The first translation asks for a language. Later translations reuse that choice, and the dropdown can change it. [MyMemory API](https://mymemory.translated.net/doc/spec.php)
-
-`npm run build:data` writes the standalone catalog to `public/verbs/`. It includes a manifest, 26 conjugation files grouped by the first letter of the infinitive, and a separate search index. Each generated data filename carries a content hash, and the manifest includes the data version and source attribution. Run `python3 scripts/build_verbs.py --output PATH` to build elsewhere. The checked-in snapshots in `data/sources/` let both builds run offline.
+`npm run build:data` writes the standalone catalog to `public/verbs/`. It includes a manifest, 26 conjugation files grouped by the first letter of the infinitive, and a separate search index. The conjugation and search filenames carry content hashes, and the manifest includes the data version and source attribution. Run `python3 scripts/build_verbs.py --output PATH` to build elsewhere. The checked-in snapshots in `data/sources/` let both builds run offline.
 
 ## Browser API
 
 ```js
 import { etiquetasDeFormas, gradeAnswer, openVerbDatabase } from "./src/verb-database.mjs";
 
-const database = await openVerbDatabase("/verbs/manifest.json");
+const database = await openVerbDatabase("./verbs/manifest.json");
 const answers = await database.forms("arrepentirse", "imperativo_afirmativo", "tú");
 // ["arrepiéntete"]
 gradeAnswer("arrepientete", answers); // "accent"
