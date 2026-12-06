@@ -4,6 +4,15 @@ I asked Codex to help me build Conjugar because I wanted a simple way to practic
 
 Search by infinitive or conjugated form, browse conjugation tables, and take quizzes that focus on the forms you find difficult.
 
+## Screenshots
+
+![Desktop verb catalog sorted by frequency, with the search field and quiz button visible](docs/screenshots/catalog.png)
+
+<p>
+  <img src="docs/screenshots/conjugation.png" width="300" alt="Mobile conjugation page for dormir, with irregular stem changes and endings highlighted">
+  <img src="docs/screenshots/quiz.png" width="300" alt="Mobile quiz setup with level, verb pool, irregular-verb quota, and individual form weights">
+</p>
+
 ## Install and use offline
 
 Open Conjugar in a modern browser. On browsers that support installation, look for **Install app** in the browser menu. On an iPhone or iPad, open Conjugar in Safari and select **Share → Add to Home Screen**. [Browser installation guide](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable#installation_from_the_web)
