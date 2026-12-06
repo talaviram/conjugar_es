@@ -49,6 +49,7 @@ const nameHeading = document.getElementById("columna-verbo");
 const matchesHeading = document.getElementById("columna-coincidencia");
 const rankHeading = document.getElementById("columna-ranking");
 const closePronominalHelp = setupHelpPopover(document.getElementById("ayuda-pronominal"), document.getElementById("abrir-ayuda-pronominal"));
+setupHelpPopover(document.getElementById("paleta-temas"), document.getElementById("abrir-temas"));
 const rows = document.getElementById("verbos");
 const paging = document.getElementById("paginacion");
 const previous = document.getElementById("anterior");
