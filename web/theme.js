@@ -2,6 +2,7 @@
   const key = "conjugar.theme";
   const colors = {
     red: "#a51d35",
+    yellow: "#ffc738",
     green: "#00634f",
     gray: "#515151",
     dark: "#171416",

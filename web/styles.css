@@ -41,6 +41,24 @@
   --backdrop: #321f1e76;
 }
 
+:root[data-theme="yellow"] {
+  --canvas: #fff6d8;
+  --ink: #342403;
+  --paper: #fffdf5;
+  --line: #ebd28c;
+  --control-line: #9d751e;
+  --muted: #6c521f;
+  --accent: #8b4c00;
+  --accent-hover: #643600;
+  --accent-soft: #ffe69c;
+  --wash: #ffedb5;
+  --ending: #704400;
+  --change: #9d2834;
+  --change-soft: #ffe6d4;
+  --shadow: #3424032e;
+  --backdrop: #34240376;
+}
+
 :root[data-theme="green"] {
   --canvas: #f5f8f6;
   --ink: #172524;
