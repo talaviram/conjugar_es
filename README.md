@@ -22,6 +22,14 @@ npm run dev
 
 `npm run build:data` writes the standalone catalog to `public/verbs/`. It includes a manifest, 26 conjugation files grouped by the first letter of the infinitive, and a separate search index. The conjugation and search filenames carry content hashes, and the manifest includes the data version and source attribution. Run `python3 scripts/build_verbs.py --output PATH` to build elsewhere. The checked-in snapshots in `data/sources/` let both builds run offline.
 
+## Publish on GitHub Pages
+
+1. Create a GitHub repository and push `main` to it. [Add an existing project to GitHub](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
+2. Under **Settings → Pages**, choose **GitHub Actions** as the publishing source. [GitHub Pages publishing settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow)
+3. If the first push came before Pages was enabled, open **Actions → Deploy to GitHub Pages** and run the workflow on `main`. Later pushes to `main` run the tests, build the app, and publish `dist/` automatically.
+
+For a project repository named `conjugar`, the default address is `https://<owner>.github.io/conjugar/`. The workflow shows the site URL after deployment.
+
 ## Browser API
 
 ```js
