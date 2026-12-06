@@ -2,7 +2,7 @@
 
 I asked Codex to help me build Conjugar because I wanted a simple way to practice Spanish verb conjugations. Some of the apps I found were paid, covered fewer forms than I wanted, or were unavailable in my region. Conjugar is for learners who want to practice entirely in Spanish.
 
-Search by infinitive or conjugated form, browse conjugation tables, and take quizzes that focus on the forms you find difficult.
+Search by infinitive or conjugated form, browse conjugation tables, and take quizzes that focus on the forms you find difficult. [Open Conjugar](https://conjugar.talaviram.com/)
 
 ## Screenshots
 
@@ -37,7 +37,7 @@ npm run dev
 2. Under **Settings → Pages**, choose **GitHub Actions** as the publishing source. [GitHub Pages publishing settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow)
 3. If the first push came before Pages was enabled, open **Actions → Deploy to GitHub Pages** and run the workflow on `main`. Later pushes to `main` run the tests, build the app, and publish `dist/` automatically.
 
-The planned repository is `talaviram/conjugar_es`. Its GitHub Pages address will be `https://talaviram.github.io/conjugar_es/` once deployed. The workflow shows the site URL after deployment.
+This repository publishes to `conjugar.talaviram.com`. Its DNS-only CNAME points to `talaviram.github.io`. The workflow shows the site URL after deployment.
 
 ## Browser API
 
