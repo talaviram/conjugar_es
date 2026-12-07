@@ -2,7 +2,7 @@
 
 I asked Codex to help me build Conjugar because I wanted a simple way to practice Spanish verb conjugations. Some of the apps I found were paid, covered fewer forms than I wanted, or were unavailable in my region. Conjugar is for learners who want to practice entirely in Spanish.
 
-Search by infinitive or conjugated form, browse conjugation tables, and take quizzes that focus on the forms you find difficult. [Open Conjugar](https://conjugar.talaviram.com/)
+Search by infinitive or conjugated form, browse conjugation tables, and take quizzes that focus on the forms you find difficult. [Open Conjugar](https://conjugar.pages.dev/)
 
 ## Screenshots
 
@@ -31,13 +31,16 @@ npm run dev
 
 `npm run build:data` writes the standalone catalog to `public/verbs/`. It includes a manifest, 26 conjugation files grouped by the first letter of the infinitive, and a separate search index. The conjugation and search filenames carry content hashes, and the manifest includes the data version and source attribution. Run `python3 scripts/build_verbs.py --output PATH` to build elsewhere. The checked-in snapshots in `data/sources/` let both builds run offline.
 
-## Publish on GitHub Pages
+## Deploy to Cloudflare Pages
 
-1. Create a GitHub repository and push `main` to it. [Add an existing project to GitHub](https://docs.github.com/en/migrations/importing-source-code/using-the-command-line-to-import-source-code/adding-locally-hosted-code-to-github)
-2. Under **Settings → Pages**, choose **GitHub Actions** as the publishing source. [GitHub Pages publishing settings](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow)
-3. If the first push came before Pages was enabled, open **Actions → Deploy to GitHub Pages** and run the workflow on `main`. Later pushes to `main` run the tests, build the app, and publish `dist/` automatically.
+The live app is [conjugar.pages.dev](https://conjugar.pages.dev/). To publish changes, authenticate with Wrangler once using `npx wrangler login`, then build and upload the static site:
 
-This repository publishes to `conjugar.talaviram.com`. Its DNS-only CNAME points to `talaviram.github.io`. The workflow shows the site URL after deployment.
+```sh
+npm run build
+npx wrangler pages deploy dist --project-name=conjugar --branch=main
+```
+
+The first command assembles the app and offline data in `dist/`. The second uploads that folder to the existing Cloudflare Pages project. Run both commands again after making changes you want to publish.
 
 ## Browser API
 
@@ -87,6 +90,19 @@ The frequency data comes from the full lemma list of *Corpus del Español del Si
 The extracted verb counts and the build’s catalog frequency file are distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The generated manifest identifies the source, describes the adaptation, and links to the license copied from the RAE archive. A build runs offline from the checked-in extract. To regenerate it, download the official archive and run `python3 scripts/import_corpes.py /path/to/corpes_lemas.zip`. The importer checks the archive against the pinned SHA-256.
 
 `await database.verbFrequencies()` returns counts keyed by the catalog’s base infinitive. An absent key means the corpus has no measured count for that entry. `search("", { sort: "frequency" })` on an instance from `openVerbSearch(database)` lists measured verbs in descending order, breaks ties alphabetically, and places unmeasured verbs last. For a nonempty query, frequency sorts matches of equal relevance.
+
+## License
+
+Conjugar was created by Tal Aviram with help from OpenAI Codex. The original application code, interface, icons, tests, and project documentation are licensed under the [MIT License](LICENSE).
+
+The MIT license does not replace licenses for third-party material:
+
+- The adapted conjugation catalog comes from *Conjugador del español* by Karb and Sil (Wordkers), based on Molino de Ideas, and is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The attribution and changes are described above.
+- The CORPES XXI frequency extract in `data/sources/corpes-verbs.json.gz` and derived frequency data are under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). A copy of the source license ships with the generated data.
+- RAE and ASALE references are cited for editorial corrections and selected test examples. Their dictionaries and other publications are not relicensed by this project.
+- Translation is an optional call to the external [MyMemory API](https://mymemory.translated.net/doc/spec.php). The app sends a selected infinitive when you request a translation. MyMemory is not bundled here; its [service terms](https://mymemory.translated.net/terms-and-conditions) apply to API use.
+
+The MIT license covers this project's original code and assets. Reuse of the included datasets must follow their respective licenses and attributions.
 
 ## Quiz API
 
