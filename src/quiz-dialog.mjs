@@ -373,6 +373,7 @@ export function setupQuizDialog(dialog, trigger, { database, catalog, formGroups
   trigger.addEventListener("click", () => {
     ++revision;
     showSetup();
+    trigger.focus({ preventScroll: true });
     dialog.showModal();
     fitQuizToViewport();
   });

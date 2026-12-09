@@ -31,11 +31,12 @@
     </header>
     <main class="layout" id="contenido">
       <section id="catalogo" aria-label="Catálogo de verbos">
-        <form id="busqueda" role="search">
+        <form id="busqueda" role="search" autocomplete="off">
           <label for="consulta">Busca por infinitivo o forma conjugada</label>
           <div class="search-field">
             <span class="search-icon" aria-hidden="true"></span>
-            <input id="consulta" name="q" type="search" placeholder="Ej. hablar, fuimos" autocomplete="off" spellcheck="false" maxlength="60">
+            <input id="consulta" name="verb-search" type="search" placeholder="Ej. hablar, fuimos"
+              inputmode="search" enterkeyhint="search" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="60">
             <button type="button" class="quiet" id="borrar" hidden>Borrar</button>
           </div>
         </form>
@@ -191,13 +192,13 @@
     </dialog>
     <dialog id="ajustes" class="app-dialog" aria-labelledby="titulo-ajustes">
       <header class="dialog-header">
-        <h2 id="titulo-ajustes">Ajustes</h2>
+        <h2 id="titulo-ajustes" tabindex="-1" autofocus>Ajustes</h2>
         <form method="dialog">
           <button type="submit" class="icon-button close-dialog" aria-label="Cerrar ajustes">×</button>
         </form>
       </header>
       <div class="settings-tabs" role="tablist" aria-label="Secciones de ajustes">
-        <button id="pestana-general" type="button" role="tab" aria-selected="true" aria-controls="ajustes-general" autofocus>General</button>
+        <button id="pestana-general" type="button" role="tab" aria-selected="true" aria-controls="ajustes-general">General</button>
         <button id="pestana-practica" type="button" role="tab" aria-selected="false" aria-controls="ajustes-practica" tabindex="-1">Práctica</button>
         <button id="pestana-acerca" type="button" role="tab" aria-selected="false" aria-controls="ajustes-acerca" tabindex="-1">Acerca de</button>
       </div>
@@ -236,7 +237,7 @@
     </dialog>
     <dialog id="traduccion" class="app-dialog" aria-labelledby="titulo-traduccion">
       <header class="dialog-header">
-        <h2 id="titulo-traduccion">Traducir <span id="verbo-traduccion"></span></h2>
+        <h2 id="titulo-traduccion" tabindex="-1" autofocus>Traducir <span id="verbo-traduccion"></span></h2>
         <form method="dialog">
           <button type="submit" class="icon-button close-dialog" aria-label="Cerrar traducción">×</button>
         </form>
@@ -244,7 +245,7 @@
       <form id="formulario-traduccion">
         <label for="idioma-traduccion">Idioma de destino</label>
         <div class="translation-controls">
-          <div class="language-field"><select id="idioma-traduccion" autofocus></select></div>
+          <div class="language-field"><select id="idioma-traduccion"></select></div>
           <button type="submit" class="primary-button" id="enviar-traduccion">Traducir</button>
         </div>
       </form>

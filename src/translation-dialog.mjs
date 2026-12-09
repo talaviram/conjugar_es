@@ -17,7 +17,7 @@ export function createTranslationButton(verb, openTranslation) {
     icon.append(tile);
   }
   button.append(icon);
-  button.addEventListener("click", () => openTranslation(verb));
+  button.addEventListener("click", () => openTranslation(verb, button));
   return button;
 }
 
@@ -76,13 +76,14 @@ export function setupTranslationDialog(dialog, preferences) {
     if (!dialog.open) ++revision;
   });
 
-  return function openTranslation(verb) {
+  return function openTranslation(verb, trigger) {
     const saved = preferences.read();
     selectedVerb = verb;
     verbName.textContent = verb;
     language.value = saved ?? suggestedTranslationLanguage(navigator.languages);
     submit.disabled = false;
     showStatus(saved ? "" : "Elige el idioma que quieres usar para las traducciones.");
+    trigger.focus({ preventScroll: true });
     dialog.showModal();
     if (saved) translateCurrent();
   };

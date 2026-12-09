@@ -101,6 +101,8 @@ for (const [index, tab] of settingsTabs.entries()) {
 settingsButton.addEventListener("click", () => {
   defaultLanguage.value = preferences.read() ?? "";
   selectSettingsTab(settingsTabs[0]);
+  // Safari can leave a tapped button unfocused. Give the dialog a return target.
+  settingsButton.focus({ preventScroll: true });
   settings.showModal();
 });
 defaultLanguage.addEventListener("change", () => {
